@@ -1,0 +1,126 @@
+# 中小企业进销存 ERP（Go + MySQL）
+
+面向小型贸易企业的进销存核心业务系统，V1.0 目标打通：采购 → 入库 → 库存 → 销售 → 出库 → 应收应付 → 收付款 → 核销。
+
+技术栈固定：Go 标准库（`net/http` + `html/template`）、MySQL、原生 SQL（`database/sql`）、Linux 部署。
+不使用：微服务、Redis、消息队列、ORM、前端框架。
+
+## 当前进度
+
+骨架阶段第 2 步：可运行 HTTP 服务 + MySQL 连接池 + 健康检查（尚无业务表和业务代码）。
+
+## 环境要求
+
+- Go 1.25+（`go.mod` 声明 `go 1.25.0`；本机装的是 1.24.1，靠 `GOTOOLCHAIN=auto` 自动下载 1.26.11 工具链）
+- MySQL 5.7+（本机：Windows 服务 `MySQL57`，127.0.0.1:3306，5.7.43）
+
+## 依赖
+
+| 依赖 | 用途 | 为什么必须引入 |
+|---|---|---|
+| `github.com/go-sql-driver/mysql` | MySQL 驱动 | 标准库不含任何数据库驱动，只能引第三方 |
+
+除此之外暂无其他第三方依赖。
+
+## 配置
+
+配置来源优先级：**真实环境变量 > `.env` 文件**。
+
+```powershell
+Copy-Item .env.example .env   # 然后填写真实值；.env 已被 git 忽略
+```
+
+| 变量 | 说明 |
+|---|---|
+| `PORT` | HTTP 监听端口，缺省 `8080` |
+| `DB_DSN` | 必填。形如 `用户:密码@tcp(127.0.0.1:3306)/erp?charset=utf8mb4&parseTime=true&loc=Local` |
+
+DSN 参数说明：
+
+- `charset=utf8mb4` —— MySQL 5.7 服务端默认是 latin1，不显式指定会写入乱码；
+- `parseTime=true` —— 让 `DATETIME`/`TIMESTAMP` 扫描成 `time.Time` 而不是 `[]byte`；
+- `loc=Local` —— 时间解析使用本机时区，避免时区错位。
+
+## 数据库初始化
+
+用管理员账号执行一次：
+
+```sql
+CREATE DATABASE IF NOT EXISTS erp DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+CREATE USER 'erp_a'@'localhost' IDENTIFIED BY '你的密码';
+GRANT ALL PRIVILEGES ON erp.* TO 'erp_a'@'localhost';
+FLUSH PRIVILEGES;
+```
+
+注意：只执行 `CREATE USER` 不够，必须 `GRANT` 授权，否则启动时报 `Error 1044 Access denied`。
+
+## 数据库迁移
+
+迁移脚本放在 `migrations/`，命名 `NNNN_描述.sql`，**按编号顺序执行，已执行过的文件不允许修改**（要变就新增下一个编号）。
+
+当前已执行：
+
+- `0001_init.sql` —— 建 `products` 表
+
+执行方式（PowerShell）：
+
+```powershell
+$env:MYSQL_PWD='你的密码'
+$OutputEncoding = New-Object System.Text.UTF8Encoding $false
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
+Get-Content -Raw -Encoding UTF8 'migrations\0001_init.sql' | mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp
+```
+
+三个要点，缺一个就会出问题：
+
+- `--default-character-set=utf8mb4`：告诉客户端"我发的是 UTF-8 字节"，否则按 latin1 解析，中文注释和数据都会乱码；
+- `$OutputEncoding` 设成 UTF-8：PowerShell 5.1 默认按系统 ANSI（GBK）把字符串喂给原生命令，设错就变成乱码；
+- **不能**用 `mysql ... < file`：`<` 是 cmd 的重定向语法，PowerShell 不支持。
+
+## 运行
+
+```powershell
+go build -o bin/erp-server.exe ./cmd/server
+.\bin\erp-server.exe
+```
+
+## 验证
+
+```powershell
+Invoke-WebRequest http://127.0.0.1:8080/healthz -UseBasicParsing
+```
+
+- 数据库可用 → `200`，响应体 `ok`
+- 数据库不可用 → `503`，响应体 `db: unavailable`，具体原因只写服务端日志
+- 启动时数据库连不上 → 进程直接退出（fail fast），不会带着坏配置运行
+
+## Linux 交叉编译
+
+```powershell
+$env:GOOS='linux'; $env:GOARCH='amd64'
+go build -o bin/erp-server-linux-amd64 ./cmd/server
+$env:GOOS=''; $env:GOARCH=''
+```
+
+产物为 ELF 可执行文件；运行时需要 `.env`（或系统环境变量）与可访问的 MySQL。暂未在真实 Linux 主机上验证。
+
+## 目录约定
+
+```
+cmd/server/        进程入口，只做装配：读配置 -> 连库 -> 注册路由 -> 监听
+internal/config/   配置读取（环境变量 + 极简 .env 解析）
+internal/store/    数据库连接池（不认识业务表）
+internal/web/      HTTP 公共层：模板渲染、中间件、embed 静态资源（尚未创建）
+internal/<模块>/   业务域分包：handler -> service -> repo（尚未创建）
+migrations/        纯 SQL 迁移脚本，按编号手动执行（尚未创建）
+docs/              表结构与业务规则文档（尚未创建）
+```
+
+## 开发约定
+
+- 一次只实现一个小用例，做完即验证、即提交。
+- 过账类动作必须在同一事务内完成：库存余额 + 库存流水 + 单据状态 + 应收应付。
+- 金额与数量使用 `DECIMAL`，金额由后端计算，不接受客户端提交的值。
+- 权限校验必须在后端完成，不信任客户端传来的身份。
+- 数据库字符集统一 `utf8mb4`（MySQL 5.7 默认 latin1，必须显式指定）。
+- 日志中不打印 DSN（含密码），也不把数据库内部错误回显给客户端。

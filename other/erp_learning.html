@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>中小企业进销存 ERP 核心业务系统｜学习手册</title>
+<style>
+:root{--bg:#f5f7fb;--paper:#fff;--ink:#202938;--muted:#5e6b7d;--line:#dfe5ee;--accent:#2457a7;--soft:#eaf1fc;--warn:#fff5df}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+header{background:#172b4d;color:#fff;padding:42px 20px}header .wrap,main{max-width:1000px;margin:auto}header h1{font-size:clamp(1.7rem,4vw,2.5rem);line-height:1.3;margin:0 0 12px}header p{margin:0;color:#d8e3f5;max-width:760px}
+main{padding:24px 18px 60px}.toc,.panel{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:22px;margin:0 0 20px;box-shadow:0 2px 8px #172b4d08}
+h2{font-size:1.45rem;margin:0 0 14px;padding-bottom:8px;border-bottom:1px solid var(--line)}h3{font-size:1.1rem;margin:22px 0 8px;color:#203e70}p{margin:8px 0}ul,ol{padding-left:1.4rem}li{margin:5px 0}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}.tag{display:inline-block;background:var(--soft);color:#214c8c;border-radius:5px;padding:2px 8px;font-size:.85rem;margin:2px}.note{background:var(--warn);border-left:4px solid #d69a26;padding:12px 15px;border-radius:6px;margin:14px 0}.callout{background:var(--soft);border-left:4px solid var(--accent);padding:12px 15px;border-radius:6px;margin:14px 0}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:.95rem}th,td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top}th{background:#f0f4fa}code{background:#f0f2f6;padding:2px 5px;border-radius:4px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}.checklist li{list-style:none;margin-left:-1.3rem}.checklist input{margin-right:8px;transform:scale(1.1)}.small{color:var(--muted);font-size:.92rem}footer{text-align:center;color:var(--muted);padding:24px}
+@media print{body{background:#fff;font-size:12pt}header{background:#fff;color:#111;padding:20px 0}header p{color:#333}.panel,.toc{box-shadow:none;break-inside:avoid}a{color:#111}main{padding:0}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>中小企业进销存 ERP 核心业务系统</h1><p>静态学习手册｜项目范围、用例、数据与业务规则、开发顺序、验收标准，以及使用 Codex 的注意事项。建议按章节逐步学习，并把每个业务流程实际跑通。</p></div></header>
+<main>
+<nav class="toc"><h2>目录</h2><ol>
+<li><a href="#overview">项目定位与 V1.0 范围</a></li><li><a href="#roles">角色与权限</a></li><li><a href="#usecases">用例清单</a></li><li><a href="#flows">核心业务流程与事务边界</a></li><li><a href="#inventory">库存设计</a></li><li><a href="#finance">应收应付与灵活核销</a></li><li><a href="#states">状态与重复操作控制</a></li><li><a href="#schema">数据库设计要点</a></li><li><a href="#sequence">开发顺序</a></li><li><a href="#learn">必须掌握的知识</a></li><li><a href="#codex">使用 Codex 的方法</a></li><li><a href="#acceptance">验收场景</a></li>
+</ol></nav>
+<section class="panel" id="overview"><h2>1. 项目定位与 V1.0 范围</h2>
+<p><strong>建议项目名称：</strong>基于 Go 和 MySQL 的中小企业进销存 ERP 核心业务系统设计与实现。</p>
+<p>项目以一家小型贸易企业为背景，打通采购、入库、库存、销售、出库、应收应付、收付款和核销。目标是形成一个能演示、能解释业务规则、能部署的实习求职项目，而不是追求大型 ERP 的复杂度。</p>
+<h3>V1.0 默认边界</h3><ul><li>单公司、单个启用仓库、人民币。</li><li>采购订单、采购入库、采购退货；销售订单、销售出库、销售退货。</li><li>库存余额、库存流水、库存查询与低库存提示。</li><li>应付、应收；付款、收款；灵活核销与核销撤销。</li><li>用户、角色、权限、操作日志；基础报表。</li><li>Linux 部署、日志与数据库备份。</li><li>首版一张订单对应一次完整入库或出库，不做分批收货/发货。</li></ul>
+<h3>明确不做</h3><ul><li>生产制造、MRP、总账和会计凭证。</li><li>银行接口、多币种、复杂税务。</li><li>预付款、预收款、复杂审批流、多组织核算。</li><li>多仓库复杂调拨、复杂库存成本核算等扩展功能。</li></ul>
+<div class="note"><strong>范围控制：</strong>先完成一条端到端业务闭环。遇到新想法先记录为“V2.0”，不要在 V1.0 中不断加功能。</div></section>
+<section class="panel" id="roles"><h2>2. 角色与权限</h2><table><thead><tr><th>角色</th><th>主要职责（示例）</th></tr></thead><tbody><tr><td>系统管理员</td><td>用户、角色、权限及基础配置</td></tr><tr><td>采购员</td><td>采购订单及采购相关查询</td></tr><tr><td>仓库管理员</td><td>入库、出库、退货及库存查询</td></tr><tr><td>销售员</td><td>销售订单及客户相关业务</td></tr><tr><td>财务</td><td>应收应付、收付款、核销及结算查询</td></tr></tbody></table>
+<p>V1.0 可采用“一个用户对应一个角色；一个角色拥有多个权限”的简化模型。角色与权限是多对多关系。</p><ul><li>权限必须在后端校验，不能只靠前端隐藏按钮。</li><li>登录后由服务端会话识别当前用户；不要相信客户端传来的 user_id。</li><li>关键业务记录保存操作人和操作时间。</li><li>密码应安全存储，用户停用后不能继续登录；会话需有失效机制。</li></ul>
+<div class="callout">V1.0 推荐使用服务端 Session，避免为了“看起来先进”而自行引入复杂 JWT 体系。</div></section>
+<section class="panel" id="usecases"><h2>3. 用例清单</h2><p class="small">这是功能拆分清单。实现时一次只做一个用例，并为其写明前置条件、主流程、异常情况和验收方式。</p>
+<table><thead><tr><th>编号</th><th>用例</th><th>编号</th><th>用例</th></tr></thead><tbody>
+<tr><td>UC-01</td><td>用户登录</td><td>UC-15</td><td>库存查询</td></tr><tr><td>UC-02</td><td>用户管理</td><td>UC-16</td><td>库存流水查询</td></tr><tr><td>UC-03</td><td>角色与权限管理</td><td>UC-17</td><td>库存业务处理</td></tr><tr><td>UC-04</td><td>操作日志查询</td><td>UC-18</td><td>创建销售订单</td></tr><tr><td>UC-05</td><td>商品管理</td><td>UC-19</td><td>审核销售订单</td></tr><tr><td>UC-06</td><td>供应商管理</td><td>UC-20</td><td>销售出库</td></tr><tr><td>UC-07</td><td>客户管理</td><td>UC-21</td><td>销售退货</td></tr><tr><td>UC-08</td><td>仓库管理</td><td>UC-22</td><td>入库后生成应付</td></tr><tr><td>UC-09</td><td>现金/银行账户管理</td><td>UC-23</td><td>出库后生成应收</td></tr><tr><td>UC-10</td><td>创建采购订单</td><td>UC-24</td><td>登记付款</td></tr><tr><td>UC-11</td><td>编辑采购草稿</td><td>UC-25</td><td>应付核销</td></tr><tr><td>UC-12</td><td>审核采购订单</td><td>UC-26</td><td>登记收款</td></tr><tr><td>UC-13</td><td>采购入库</td><td>UC-27</td><td>应收核销</td></tr><tr><td>UC-14</td><td>采购退货</td><td>UC-28</td><td>核销撤销</td></tr><tr><td></td><td></td><td>UC-29</td><td>应收应付结算查询</td></tr>
+</tbody></table></section>
+<section class="panel" id="flows"><h2>4. 核心业务流程与事务边界</h2>
+<h3>采购到付款（Procure-to-Pay）</h3><ol><li>采购员创建采购订单并保存草稿。</li><li>审核采购订单。</li><li>仓库确认采购入库。</li><li>系统增加库存余额、写入库存流水、生成应付账款，并更新订单状态。</li><li>财务登记付款，再将付款金额核销到一张或多张应付单。</li></ol>
+<h3>销售到收款（Order-to-Cash）</h3><ol><li>销售员创建销售订单并保存草稿。</li><li>审核销售订单。</li><li>仓库确认销售出库。</li><li>系统扣减库存余额、写入库存流水、生成应收账款，并更新订单状态。</li><li>财务登记收款，再将收款金额核销到一张或多张应收单。</li></ol>
+<h3>必须放在同一数据库事务中的动作</h3><ul><li>采购入库：更新库存余额 + 新增库存流水 + 生成应付 + 更新采购单状态。</li><li>销售出库：扣减库存余额 + 新增库存流水 + 生成应收 + 更新销售单状态。</li><li>退货：库存变化 + 库存流水 + 对应财务调整 + 退货单状态。</li><li>核销/撤销：核销分配明细 + 更新付款/收款未核销余额 + 更新应收/应付余额。</li></ul>
+<div class="note">事务的意义：上述任一步骤失败，整组操作都应回滚，不能出现“库存已经变了，但应收/应付没生成”的半完成状态。</div></section>
+<section class="panel" id="inventory"><h2>5. 库存设计</h2><ul><li>维护库存余额表，快速回答“某商品当前有多少库存”。</li><li>维护库存流水表，记录每次入库、出库、退货等变化。</li><li>流水关联来源业务单据，便于追溯。</li><li>不允许负库存。</li><li>不允许重复确认同一入库/出库单，避免重复过账。</li><li>除可选的期初库存初始化外，不提供随意手工改库存的入口。</li></ul>
+<p>库存余额是当前结果，库存流水是变化历史。二者需要在同一事务中维护，并可通过流水追查余额变化。</p></section>
+<section class="panel" id="finance"><h2>6. 应收应付与灵活核销</h2>
+<h3>生成时点</h3><ul><li>采购入库确认后生成应付：V1.0 一次入库对应一张应付。</li><li>销售出库确认后生成应收：V1.0 一次出库对应一张应收。</li></ul>
+<h3>灵活核销</h3><p>付款/收款记录与应付/应收单分开保存，通过核销明细表建立分配关系。这样可支持：</p><ul><li>一笔付款核销多张应付单。</li><li>多笔付款共同核销一张应付单。</li><li>收款与应收单同样支持多对多分配。</li></ul>
+<p>核销时至少校验：</p><ul><li>分配金额不大于该付款/收款的未核销余额。</li><li>分配金额不大于该应付/应收单的未结余额。</li><li>金额使用 MySQL <code>DECIMAL</code>，不要用 <code>FLOAT</code>；数量也使用合适精度的 <code>DECIMAL</code>。</li></ul>
+<h3>退货与财务调整（需要明确的简化规则）</h3><p>退货不要直接篡改原始应收/应付单。建议创建独立的贷项/借项调整记录，并关联原单，保留审计轨迹。为了控制 V1.0 复杂度，可以规定：退货金额不得超过原单尚未结清的金额；不处理已经结清后的退款、可结转贷方余额等复杂情况。若希望支持这些情况，应明确作为后续版本。</p>
+<p>核销撤销应记录撤销人、时间和原因；不要删除原核销记录。通过反向记录恢复未核销余额。</p></section>
+<section class="panel" id="states"><h2>7. 状态与重复操作控制</h2>
+<table><thead><tr><th>单据类型</th><th>建议状态</th><th>规则</th></tr></thead><tbody><tr><td>采购/销售订单</td><td>草稿、已审核、已完成、已取消</td><td>只有符合状态条件才允许审核、入库或出库</td></tr><tr><td>入库/出库单</td><td>草稿、已确认、已取消</td><td>确认后不可再次确认；取消需检查是否已过账</td></tr><tr><td>付款/收款</td><td>有效、已撤销（或等价状态）</td><td>已核销金额不可超过可用余额</td></tr></tbody></table>
+<p>状态检查必须在后端完成。对重复提交、并发确认等情况，要通过事务、条件更新或唯一约束等方式防止重复过账。</p></section>
+<section class="panel" id="schema"><h2>8. 数据库设计要点</h2><p>可先围绕以下实体设计 ER 图，再细化字段、主键、外键、唯一约束和索引：</p><ul><li>系统：users、roles、permissions、role_permissions、operation_logs。</li><li>基础资料：products、suppliers、customers、warehouses、cash_bank_accounts。</li><li>采购：purchase_orders、purchase_order_items、purchase_receipts、purchase_returns。</li><li>销售：sales_orders、sales_order_items、sales_deliveries、sales_returns。</li><li>库存：inventory_balances、inventory_movements。</li><li>财务：accounts_payable、accounts_receivable、payments、receipts、write_off_details、account_adjustments。</li></ul>
+<div class="callout">字段命名、表拆分和外键细节应在 ER 图阶段确认。金额由后端根据数量和单价计算，不接受客户端提交的计算结果作为权威值。</div></section>
+<section class="panel" id="sequence"><h2>9. 建议开发顺序</h2><ol><li><strong>项目骨架：</strong>Go 服务、配置、路由、数据库连接、迁移、日志。</li><li><strong>登录与权限：</strong>用户、角色、权限、会话、后端鉴权、操作日志。</li><li><strong>基础资料：</strong>商品、供应商、客户、仓库、资金账户。</li><li><strong>采购闭环：</strong>采购订单、审核、入库、库存流水、应付生成。</li><li><strong>销售闭环：</strong>销售订单、审核、出库、库存扣减、应收生成。</li><li><strong>财务：</strong>收付款、灵活核销、核销撤销、结算查询。</li><li><strong>退货与报表：</strong>按已定规则补齐，再做库存和应收应付报表。</li><li><strong>交付：</strong>Linux 部署、备份恢复演练、测试、使用说明和演示数据。</li></ol>
+<p>每个阶段完成后先运行、测试并提交 Git，再进入下一阶段。</p></section>
+<section class="panel" id="learn"><h2>10. 必须掌握的知识</h2><table><thead><tr><th>领域</th><th>至少要能解释/完成</th></tr></thead><tbody><tr><td>Go</td><td>结构体、接口、错误处理、包组织、HTTP 请求处理</td></tr><tr><td>Web</td><td>路由、中间件、请求校验、会话、返回错误</td></tr><tr><td>SQL/MySQL</td><td>CRUD、JOIN、索引、外键、事务、约束</td></tr><tr><td>业务</td><td>单据状态、库存增减、应收应付、核销分配</td></tr><tr><td>安全</td><td>密码安全存储、后端权限校验、避免信任客户端身份</td></tr><tr><td>工程</td><td>数据库迁移、配置、日志、测试、Git</td></tr><tr><td>部署</td><td>Linux 启动服务、查看日志、备份与恢复数据库</td></tr></tbody></table>
+<p>不需要先把所有知识学完再开发。遇到当前用例所需的知识就学习、实现、测试；但事务、权限、金额精度和库存规则必须真正理解。</p></section>
+<section class="panel" id="codex"><h2>11. 使用ai方法</h2>
+<h3>开始前</h3><ul><li>先让 Codex 阅读项目说明和用例，要求它总结理解，不要立刻写代码。</li><li>把 V1.0 范围、明确不做的内容、业务规则写入项目文档。</li><li>冲突或未确定的业务规则先询问，不允许工具擅自扩大范围。</li></ul>
+<h3>每次只交付一个小用例</h3><p>要求它说明：修改了哪些文件、数据库结构如何变化、业务规则是什么、如何运行测试、如何手工验收，以及可能的失败场景。先审阅，再运行；不理解的关键代码要追问。</p>
+<h3>可直接采用的提示词模板</h3><pre><code>请先阅读项目说明和当前用例，不要修改代码。
+请总结：目标、前置条件、主流程、异常流程、数据变化、权限要求和验收标准。
+如发现需求冲突或未定义规则，请列出问题并等待我确认，不要自行扩大 V1.0 范围。
+确认后，只实现当前用例所需的最小改动，并说明文件变更、数据库迁移、测试命令和手工验收步骤。
+</code></pre>
+<h3>避免的做法</h3><ul><li>不要一次让它生成整个 ERP。</li><li>不要因为它能快速写出结果，就跳过理解事务、状态、权限和金额计算。</li><li>不要无必要引入 Redis、微服务、预付款、分批交付等范围外功能。</li><li>不要只看页面能否点击；要验证数据库变化与异常回滚。</li></ul></section>
+<section class="panel" id="acceptance"><h2>12. 验收场景</h2><p>至少手工演示并记录以下场景：</p><ul class="checklist"><li><label><input type="checkbox">采购订单审核后入库，库存、流水、应付和订单状态一致。</label></li><li><label><input type="checkbox">销售订单出库，库存减少、流水、应收和订单状态一致。</label></li><li><label><input type="checkbox">一笔付款分配到多张应付单。</label></li><li><label><input type="checkbox">多笔付款分配到同一张应付单；应收收款也做对应测试。</label></li><li><label><input type="checkbox">重复确认入库/出库不会重复记账或改变库存。</label></li><li><label><input type="checkbox">库存不足时不能出库，数据库不留下部分更新。</label></li><li><label><input type="checkbox">核销超过付款可用余额或单据未结余额时被拒绝。</label></li><li><label><input type="checkbox">无权限用户不能通过直接请求调用受限接口。</label></li><li><label><input type="checkbox">核销撤销有记录，并正确恢复可核销余额。</label></li><li><label><input type="checkbox">关键事务中人为制造失败，确认所有相关数据一起回滚。</label></li></ul>
+<div class="callout"><strong>建议当前推进路径：</strong>先把用例分析定稿，再画 ER 图和确定数据库表；之后搭建 Go 项目与登录/权限，接着完成采购入库闭环，再扩展销售和财务。业务边界一旦确认，V1.0 期间尽量不大改。</div></section>
+<footer>本页为静态 HTML，可离线打开；浏览器打印功能可另存为 PDF。</footer>
+</main></body></html>
