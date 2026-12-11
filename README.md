@@ -7,7 +7,7 @@
 
 ## 当前进度
 
-第 7 步：商品 + 供应商 + 采购订单（新建/审核/入库）。入库已打通库存余额与库存流水。下一步做应付账款。
+第 8 步：商品 + 供应商 + 采购（新建/审核/入库）+ 库存查询（余额与流水）。下一步做应付账款。
 
 已实现路由：
 
@@ -26,6 +26,7 @@
 | `GET /purchase-orders/{id}` | 采购订单详情 |
 | `POST /purchase-orders/{id}/approve` | 审核（草稿 → 已审核） |
 | `POST /purchase-orders/{id}/receive` | 确认入库（已审核 → 已完成，同时写库存） |
+| `GET /inventory` | 库存查询（余额 + 流水，只读） |
 | `GET /` | 302 跳转到 `/products` |
 | `GET /static/` | 静态资源（CSS） |
 
@@ -155,7 +156,8 @@ internal/store/     数据库连接池（不认识业务表）
 internal/web/       HTTP 公共层：模板渲染、embed 静态资源
 internal/product/   商品业务域：handler（HTTP）-> service（规则）-> repo（SQL）
 internal/supplier/  供应商业务域，结构与 product 一致
-internal/purchase/  采购订单（含事务建单、单号生成、明细快照）
+internal/purchase/  采购订单（含事务建单、单号生成、明细快照、入库写库存）
+internal/inventory/ 库存查询（余额 + 流水，只读，无 service 层）
 internal/form/      表单字段错误的通用载体（多模块共用）
 internal/decimal/   十进制字符串格式校验（与数据库 DECIMAL 定义同步）
 internal/<模块>/    后续模块同此结构（purchase、inventory、finance …）

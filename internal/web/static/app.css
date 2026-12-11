@@ -343,3 +343,16 @@ body {
 .actions form {
   margin: 0;
 }
+
+.tag-warn {
+  background: #fff4e0;
+  color: #a2691b;
+}
+
+.num-in {
+  color: #1e7b3c;
+}
+
+.num-out {
+  color: #a13b30;
+}

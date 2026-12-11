@@ -1,0 +1,82 @@
+{{define "content"}}
+<div class="page-head">
+  <h1>库存查询</h1>
+  <span class="muted">余额 {{len .Balances}} 项 · 流水最近 {{len .Movements}} 条</span>
+</div>
+
+<h2 class="sub-head">库存余额</h2>
+{{if .Balances}}
+<table class="grid">
+  <thead>
+    <tr>
+      <th>商品编码</th>
+      <th>商品名称</th>
+      <th>单位</th>
+      <th>仓库</th>
+      <th class="num">当前库存</th>
+      <th class="num">安全库存</th>
+      <th>状态</th>
+      <th>更新时间</th>
+    </tr>
+  </thead>
+  <tbody>
+    {{range .Balances}}
+    <tr>
+      <td class="mono">{{.SKU}}</td>
+      <td>{{.Name}}</td>
+      <td>{{.Unit}}</td>
+      <td>{{.WarehouseName}}</td>
+      <td class="num">{{.Quantity}}</td>
+      <td class="num">{{.SafetyStock}}</td>
+      <td>
+        {{if .LowStock}}
+        <span class="tag tag-warn">低于安全库存</span>
+        {{else}}
+        <span class="tag tag-on">正常</span>
+        {{end}}
+      </td>
+      <td class="mono">{{.UpdatedAt.Format "2006-01-02 15:04"}}</td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+{{else}}
+<div class="empty">
+  <p>还没有库存记录。</p>
+  <p class="muted">采购订单确认入库后，这里会出现对应的库存余额。</p>
+</div>
+{{end}}
+
+<h2 class="sub-head">库存流水（最近 50 条）</h2>
+{{if .Movements}}
+<table class="grid">
+  <thead>
+    <tr>
+      <th>时间</th>
+      <th>商品</th>
+      <th>业务类型</th>
+      <th>来源单号</th>
+      <th class="num">变动数量</th>
+      <th class="num">变动后余额</th>
+    </tr>
+  </thead>
+  <tbody>
+    {{range .Movements}}
+    <tr>
+      <td class="mono">{{.CreatedAt.Format "2006-01-02 15:04:05"}}</td>
+      <td><span class="mono">{{.SKU}}</span> {{.Name}}</td>
+      <td>{{.BizTypeText}}</td>
+      <td class="mono">{{.BizNo}}</td>
+      <td class="num {{if .Inbound}}num-in{{else}}num-out{{end}}">{{.QuantityDelta}}</td>
+      <td class="num">{{.BalanceAfter}}</td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+<p class="hint">流水带符号：入库为正、出库为负；对某商品的所有流水求和应等于当前余额（账实核对）。</p>
+{{else}}
+<div class="empty">
+  <p>还没有库存流水。</p>
+</div>
+{{end}}
+{{end}}

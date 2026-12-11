@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Yetanxin/erp/internal/config"
+	"github.com/Yetanxin/erp/internal/inventory"
 	"github.com/Yetanxin/erp/internal/product"
 	"github.com/Yetanxin/erp/internal/purchase"
 	"github.com/Yetanxin/erp/internal/store"
@@ -69,6 +70,10 @@ func main() {
 	purchaseService := purchase.NewService(purchaseRepo)
 	purchaseHandler := purchase.NewHandler(purchaseService, renderer)
 
+	// 库存当前只有查询，没有业务规则，所以不设 service 层，handler 直接依赖 repo。
+	inventoryRepo := inventory.NewRepo(db)
+	inventoryHandler := inventory.NewHandler(inventoryRepo, renderer)
+
 	// 5) 注册路由。所有路由集中在这一处，
 	// 以后加鉴权/日志中间件只需在这里包一层，不必去改每个 handler。
 	mux := http.NewServeMux()
@@ -95,6 +100,8 @@ func main() {
 	// 状态变更用 POST：GET 应该只读，否则浏览器预取/误点都会改数据。
 	mux.HandleFunc("POST /purchase-orders/{id}/approve", purchaseHandler.Approve)
 	mux.HandleFunc("POST /purchase-orders/{id}/receive", purchaseHandler.Receive)
+
+	mux.HandleFunc("GET /inventory", inventoryHandler.List)
 
 	// "{$}" 表示"只匹配根路径 /"，不会像旧写法 "/" 那样兜住所有未匹配路径。
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
