@@ -1,0 +1,72 @@
+{{define "content"}}
+<div class="page-head">
+  <h1>新增商品</h1>
+  <a class="link" href="/products">← 返回列表</a>
+</div>
+
+<form class="form" method="post" action="/products" novalidate>
+  <div class="field">
+    <label for="sku">商品编码 <span class="req">*</span></label>
+    <input id="sku" name="sku" value="{{.In.SKU}}" maxlength="32" autocomplete="off" placeholder="如 SP-1006">
+    {{with .Errors.Get "sku"}}<p class="err">{{.}}</p>{{end}}
+    <p class="hint">业务唯一，大小写不敏感；重复时会被拒绝。</p>
+  </div>
+
+  <div class="field">
+    <label for="name">商品名称 <span class="req">*</span></label>
+    <input id="name" name="name" value="{{.In.Name}}" maxlength="128" placeholder="如 饮用纯净水 550ml">
+    {{with .Errors.Get "name"}}<p class="err">{{.}}</p>{{end}}
+  </div>
+
+  <div class="field">
+    <label for="spec">规格型号</label>
+    <input id="spec" name="spec" value="{{.In.Spec}}" maxlength="128" placeholder="如 550ml*24瓶/箱">
+    {{with .Errors.Get "spec"}}<p class="err">{{.}}</p>{{end}}
+  </div>
+
+  <div class="row">
+    <div class="field">
+      <label for="unit">计量单位 <span class="req">*</span></label>
+      <input id="unit" name="unit" value="{{.In.Unit}}" maxlength="16" placeholder="如 箱 / 瓶 / 千克">
+      {{with .Errors.Get "unit"}}<p class="err">{{.}}</p>{{end}}
+    </div>
+
+    <div class="field">
+      <label for="category">分类</label>
+      <input id="category" name="category" value="{{.In.Category}}" maxlength="64" placeholder="如 饮料">
+      {{with .Errors.Get "category"}}<p class="err">{{.}}</p>{{end}}
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="field">
+      <label for="purchase_price">默认采购价</label>
+      <input id="purchase_price" name="purchase_price" value="{{.In.PurchasePrice}}" inputmode="decimal" placeholder="0.0000">
+      {{with .Errors.Get "purchase_price"}}<p class="err">{{.}}</p>{{end}}
+    </div>
+
+    <div class="field">
+      <label for="sale_price">默认销售价</label>
+      <input id="sale_price" name="sale_price" value="{{.In.SalePrice}}" inputmode="decimal" placeholder="0.0000">
+      {{with .Errors.Get "sale_price"}}<p class="err">{{.}}</p>{{end}}
+    </div>
+
+    <div class="field">
+      <label for="safety_stock">安全库存</label>
+      <input id="safety_stock" name="safety_stock" value="{{.In.SafetyStock}}" inputmode="decimal" placeholder="0.000">
+      {{with .Errors.Get "safety_stock"}}<p class="err">{{.}}</p>{{end}}
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="remark">备注</label>
+    <textarea id="remark" name="remark" rows="3" maxlength="255">{{.In.Remark}}</textarea>
+    {{with .Errors.Get "remark"}}<p class="err">{{.}}</p>{{end}}
+  </div>
+
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary">保存</button>
+    <a class="btn btn-ghost" href="/products">取消</a>
+  </div>
+</form>
+{{end}}

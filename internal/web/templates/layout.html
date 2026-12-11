@@ -1,0 +1,23 @@
+{{define "layout"}}<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}} · 进销存 ERP</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/products">进销存 ERP</a>
+    <nav>
+      <a href="/products">商品管理</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    {{template "content" .}}
+  </main>
+
+  <footer class="footer">中小企业进销存 ERP · Go + MySQL</footer>
+</body>
+</html>{{end}}

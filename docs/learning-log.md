@@ -96,7 +96,7 @@
 |---|---|---|
 | `go : 无法将"go"项识别为...`，但 `C:\Program Files\Go\bin\go.exe` 存在 | 系统 PATH 里的条目被写成 `\Program Files\Go\bin`（丢了盘符 `C:`），Windows 对不存在的 PATH 段**静默跳过**，表现成"命令不存在" | 判断顺序：`where` 找不到 → 检查 exe 是否存在 → 存在就是 PATH 问题。改 PATH 后**必须开新终端**（进程环境是创建时的快照） |
 | `Error 1044 (42000): Access denied for user 'erp_a'@'localhost' to database 'erp'` | 只执行了 `CREATE USER`，没执行 `GRANT`；用户存在不等于有权限 | `CREATE USER` 只建账号，权限是独立对象；`SHOW GRANTS FOR CURRENT_USER()` 可自查 |
-| 连不上库，报 `Unknown database` | 建库时名字写成 `erp_a`，而 DSN 里写的是 `erp` | 库名、账号名是两回事，别顺手复用 |
+
 
 ---
 
@@ -146,6 +146,85 @@
 
 ---
 
-## 条目 4 · （待追加）
+## 条目 4 · 商品列表页（第一条端到端链路）
 
-下一个任务完成后在这里追加，格式照抄条目 3：L1 / L2 / L3 / 自测题。
+**改动**：`internal/product/{model,repo,handler}.go`、`internal/web/render.go`、`internal/web/templates/{layout,product_list}.html`、`internal/web/static/app.css`、`cmd/server/main.go`（装配）、`seeds/demo_products.sql`
+
+**L1 必须能讲**
+
+1. **一条请求的完整链路**：`GET /products` → ServeMux 匹配 → `Handler.List` → `Repo.List`（SQL）→ 模板 `Render` → HTML。这是整个项目的骨架，后面所有功能都是这条链的重复。要能说出每一步"输入什么、输出什么、失败会怎样"。
+2. **为什么 `rows.Close()` 是 `defer`，以及漏掉会怎样**：`rows` 持有池里的一条连接，不关闭等于借了不还；连接池耗尽后所有请求都会卡在等连接上（现象是"服务卡死，CPU 不高，数据库连接数打满"）。
+3. **为什么必须检查 `rows.Err()`**：`rows.Next()` 返回 false 有两种含义——读完了，或中途出错。只有 `rows.Err()` 能区分；漏掉它，查询失败会被当成"数据只有这么多"，是最隐蔽的一类 bug。
+4. **`html/template` 的自动转义**：模板输出会按 HTML 上下文转义，`<script>` 会变成 `&lt;script&gt;`。这是本项目对 XSS 的第一道防线，**不要为了"能显示富文本"去用 `template.HTML` 绕过它**。已实测验证（插入 `<script>alert(1)</script>` 作为商品名，页面输出为转义文本）。
+5. **模板在启动时解析、失败即启动失败**：把"模板语法错误"从运行期问题变成部署期问题，避免用户点开页面才 500。
+6. **为什么每个页面单独 `ParseFS`**：所有页面都定义 `{{define "content"}}`，塞进同一个模板集合会互相覆盖（后解析的胜出），结果是访问 A 页面看到 B 的内容。
+
+**L2 能改**
+
+- 依赖注入：`NewHandler(repo, renderer)` 用参数传依赖，而不是包级全局变量。
+- `QueryContext(r.Context(), ...)` 的取消传播：客户端断开 → context 取消 → SQL 中止。
+- DECIMAL 扫进 `string` 而不是 `float64`，理由是"数据库已解决的精度问题不要在应用层再引入一遍"。
+- `//go:embed templates static` + `fs.Sub` + `http.StripPrefix` + `http.FileServer` 的组合：静态资源打进二进制，部署只需一个可执行文件。
+- `"GET /{$}"` 与 `"GET /"` 的区别：前者只匹配根路径，后者会兜住所有未匹配路径（会导致本该 404 的请求返回首页）。
+- 响应错误用 `http.Error`，且**不把 err 直接写进响应体**（防止泄露表名/SQL 片段）。
+
+**L3 知道有**
+
+- `Renderer` 用 `map[页面名]*template.Template` 缓存，属于"启动时预解析"策略；页面很多时可以考虑按目录自动发现。
+- CSS 类名（`.grid`、`.tag-on`）纯展示，不影响逻辑。
+- `template.ExecuteTemplate(w, "layout", data)` 里的 `"layout"` 来自 `{{define "layout"}}`。
+
+**自测题**
+
+1. 描述 `GET /products` 从进来到返回 HTML 的完整链路，标出每一步可能失败的点。
+2. 如果忘记 `defer rows.Close()`，线上会观察到什么现象？
+3. 只写 `for rows.Next() {}` 而漏掉 `rows.Err()`，什么情况下会静默返回不完整数据？
+4. 商品名里写 `<img src=x onerror=alert(1)>`，页面上会发生什么？为什么不用改代码就安全？
+5. 把所有模板一次性 `ParseFS` 进一个集合，会出现什么问题？现象是什么？
+6. `mux.HandleFunc("GET /products")` 与 `mux.HandleFunc("/products")` 有什么区别？
+
+---
+
+## 条目 5 · 新增商品（service 登场 + PRG + 唯一约束）
+
+**改动**：`internal/product/service.go`（新增）、`internal/product/repo.go`（加 `Create`）、`internal/product/handler.go`（加表单与提交）、`internal/web/templates/product_new.html`、`app.css`、`cmd/server/main.go`（路由）
+
+**L1 必须能讲**
+
+1. **PRG（Post/Redirect/Get）**：提交成功后返回 **303** 而不是直接返回列表 HTML。原因：如果直接渲染页面，用户按 F5 会重放 POST，商品就被创建两次。303 让浏览器改用 GET 访问新地址，刷新只重放 GET。为什么用 303 而不是 301/302：303 语义明确是"用 GET 去访问另一个地址"。
+2. **唯一性只在数据库层保证**：service 里**故意不写**"先按 SKU 查一次再插入"。那种写法在并发下依然会重复（两个请求同时查不到 → 双双插入）。正确做法是让唯一索引兜底，repo 捕获 `Error 1062` 并翻译成领域错误 `ErrSKUExists`。
+3. **错误翻译的边界**：`*mysql.MySQLError` 只出现在 repo（唯一知道 MySQL 的层），handler 只认 `errors.Is(err, ErrSKUExists)`。这样上层不依赖具体数据库。
+4. **校验必须在后端**：表单页写了 `novalidate`，故意关掉浏览器校验——浏览器校验只是体验优化，任何人用 curl 都能绕过。后端校验是唯一可信的。
+5. **DECIMAL 用字符串校验**：用正则 `^(0|[1-9]\d{0,7})(\.\d{1,4})?$` 限制整数 8 位、小数 4 位，全程不碰 float。插入时把字符串原样传给驱动，由 MySQL 精确转换成 DECIMAL（实测 12.3456 存成了 12.3456，而不是 12.345599…）。
+6. **HTTP 状态码的语义映射**：字段校验失败 → 400；编码与已有数据冲突 → 409；数据库/系统异常 → 500 且不泄露细节。
+
+**L2 能改**
+
+- `FieldError` + 指针接收者的 `Get()`：模板第一次打开时 `.Errors` 是 nil，方法内部判空返回空串，避免模板 panic。模板写法 `{{with .Errors.Get "sku"}}`。
+- 校验失败时**回填用户输入**（用未清洗的原始值），避免用户重填。
+- 长度校验用 `utf8.RuneCountInString` 而不是 `len()`：`"商品"` 是 2 个字符但 6 个字节，MySQL `VARCHAR(n)` 的 n 是字符数。
+- 空价格/空库存补默认值 `"0"`。
+- `http.MaxBytesReader(w, r.Body, 1<<20)` 限制请求体大小，防止超大表单耗尽内存。
+- `CreateInput` 作为 service 的输入类型，与表结构解耦（handler 负责把 `r.PostFormValue` 映射进来）。
+- service 现在是模块唯一入口，`List` 也收拢进来（空转发但边界统一）。
+
+**L3 知道有**
+
+- `status` 列在 INSERT 语句里没写，走 DDL 的 `DEFAULT 1`，避免"默认值"有两处定义。
+- 模板里 `inputmode="decimal"` 只影响移动端键盘，不参与校验。
+- 正则里的 `(0|[1-9]\d{0,7})` 排除了 `012` 这种前导零写法。
+
+**自测题**
+
+1. 提交成功后如果直接返回列表页（不重定向），用户按 F5 会发生什么？换成 303 后又发生什么？
+2. 为什么"先 SELECT 查重、再 INSERT"在并发下不安全？请描述两个请求交错的具体时序。
+3. `errors.As(err, &mysqlErr)` 和 `errors.Is(err, ErrSKUExists)` 各自用在什么场景？区别是什么？
+4. 前端写了 `required`，后端还要校验吗？为什么？
+5. 如果价格字段用 `strconv.ParseFloat` 校验再插入，可能引入什么问题？
+6. 校验失败返回 400 并重新渲染表单时，为什么要回填用户刚填的值？
+
+---
+
+## 条目 6 · （待追加）
+
+下一个任务完成后在这里追加，格式照抄条目 5：L1 / L2 / L3 / 自测题。

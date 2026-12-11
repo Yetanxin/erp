@@ -1,0 +1,51 @@
+{{define "content"}}
+<div class="page-head">
+  <h1>商品列表</h1>
+  <span class="muted">共 {{len .Products}} 条（最多展示 200 条）</span>
+  <a class="btn btn-primary push-right" href="/products/new">新增商品</a>
+</div>
+
+{{if .Products}}
+<table class="grid">
+  <thead>
+    <tr>
+      <th>编码</th>
+      <th>名称</th>
+      <th>规格</th>
+      <th>单位</th>
+      <th>分类</th>
+      <th class="num">采购价</th>
+      <th class="num">销售价</th>
+      <th class="num">安全库存</th>
+      <th>状态</th>
+    </tr>
+  </thead>
+  <tbody>
+    {{range .Products}}
+    <tr>
+      <td class="mono">{{.SKU}}</td>
+      <td>{{.Name}}</td>
+      <td>{{.Spec}}</td>
+      <td>{{.Unit}}</td>
+      <td>{{.Category}}</td>
+      <td class="num">{{.PurchasePrice}}</td>
+      <td class="num">{{.SalePrice}}</td>
+      <td class="num">{{.SafetyStock}}</td>
+      <td>
+        {{if .Enabled}}
+          <span class="tag tag-on">启用</span>
+        {{else}}
+          <span class="tag tag-off">停用</span>
+        {{end}}
+      </td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+{{else}}
+<div class="empty">
+  <p>还没有商品数据。</p>
+  <p class="muted">可执行 <code>seeds/demo_products.sql</code> 导入演示数据后刷新页面。</p>
+</div>
+{{end}}
+{{end}}

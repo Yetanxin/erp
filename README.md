@@ -7,7 +7,18 @@
 
 ## 当前进度
 
-骨架阶段第 2 步：可运行 HTTP 服务 + MySQL 连接池 + 健康检查（尚无业务表和业务代码）。
+第 4 步：商品列表 + 新增商品（服务层登场，含服务端校验与唯一约束处理）。
+
+已实现路由：
+
+| 路由 | 说明 |
+|---|---|
+| `GET /healthz` | 健康检查（含数据库探活，异常返回 503） |
+| `GET /products` | 商品列表页 |
+| `GET /products/new` | 新增商品表单 |
+| `POST /products` | 提交新增（成功 303 跳转列表；校验失败 400；编码重复 409） |
+| `GET /` | 302 跳转到 `/products` |
+| `GET /static/` | 静态资源（CSS） |
 
 ## 环境要求
 
@@ -77,12 +88,30 @@ Get-Content -Raw -Encoding UTF8 'migrations\0001_init.sql' | mysql --default-cha
 - `$OutputEncoding` 设成 UTF-8：PowerShell 5.1 默认按系统 ANSI（GBK）把字符串喂给原生命令，设错就变成乱码；
 - **不能**用 `mysql ... < file`：`<` 是 cmd 的重定向语法，PowerShell 不支持。
 
+## 演示数据（可选）
+
+`seeds/` 与 `migrations/` 是两类东西，不要混：
+
+- `migrations/` 是**结构**，每个环境都必须执行，且只能追加；
+- `seeds/` 是**数据**，只有本地开发/演示需要，生产环境不执行。
+
+```powershell
+$env:MYSQL_PWD='你的密码'
+$OutputEncoding = New-Object System.Text.UTF8Encoding $false
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
+Get-Content -Raw -Encoding UTF8 'seeds\demo_products.sql' | mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp
+```
+
+脚本可重复执行（靠 `sku` 唯一索引 + `ON DUPLICATE KEY UPDATE` 保证幂等）。
+
 ## 运行
 
 ```powershell
 go build -o bin/erp-server.exe ./cmd/server
 .\bin\erp-server.exe
 ```
+
+浏览器打开 <http://127.0.0.1:8080/products>。
 
 ## 验证
 
@@ -107,13 +136,15 @@ $env:GOOS=''; $env:GOARCH=''
 ## 目录约定
 
 ```
-cmd/server/        进程入口，只做装配：读配置 -> 连库 -> 注册路由 -> 监听
-internal/config/   配置读取（环境变量 + 极简 .env 解析）
-internal/store/    数据库连接池（不认识业务表）
-internal/web/      HTTP 公共层：模板渲染、中间件、embed 静态资源（尚未创建）
-internal/<模块>/   业务域分包：handler -> service -> repo（尚未创建）
-migrations/        纯 SQL 迁移脚本，按编号手动执行（尚未创建）
-docs/              表结构与业务规则文档（尚未创建）
+cmd/server/         进程入口，只做装配：读配置 -> 连库 -> 加载模板 -> 组装模块 -> 注册路由 -> 监听
+internal/config/    配置读取（环境变量 + 极简 .env 解析）
+internal/store/     数据库连接池（不认识业务表）
+internal/web/       HTTP 公共层：模板渲染、embed 静态资源
+internal/product/   商品业务域：handler（HTTP）-> repo（SQL）；service 待业务规则出现时加入
+internal/<模块>/    后续模块同此结构（purchase、inventory、finance …）
+migrations/         结构变更脚本，按编号手动执行，只能追加
+seeds/              演示数据脚本，可选执行
+docs/               学习日志等文档
 ```
 
 ## 开发约定
