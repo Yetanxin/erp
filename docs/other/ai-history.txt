@@ -806,3 +806,258 @@ B. PO20261211-0001，日期 + 当天序号，可读性好，但需要额外维�
 
 另外本轮改动尚未提交，建议先建提交点。
 
+按你确认的三点开始做采购订单建单（本轮：列表 / 新建 / 详情；下一轮做审核与入库）。
+
+0003_create_purchase_orders.sql
+(写入)
++107
+-0
+查看变更
+深度思考
+model.go
+(写入)
++103
+-0
+查看变更
+repo.go
+(写入)
++281
+-0
+查看变更
+深度思考
+decimal.go
+(写入)
++48
+-0
+查看变更
+service.go
+(修改)
++1
+-1
+查看变更
+service.go
+(修改)
++2
+-10
+查看变更
+service.go
+(修改)
++3
+-3
+查看变更
+深度思考
+service.go
+(写入)
++173
+-0
+查看变更
+深度思考
+service.go
+(修改)
++0
+-13
+查看变更
+service.go
+(修改)
++0
+-1
+查看变更
+深度思考
+handler.go
+(写入)
++221
+-0
+查看变更
+深度思考
+purchase_order_list.html
+(写入)
++41
+-0
+查看变更
+purchase_order_new.html
+(写入)
++70
+-0
+查看变更
+purchase_order_detail.html
+(写入)
++51
+-0
+查看变更
+深度思考
+app.css
+(修改)
++82
+-0
+查看变更
+layout.html
+(修改)
++1
+-0
+查看变更
+main.go
+(修改)
++1
+-0
+查看变更
+main.go
+(修改)
++4
+-0
+查看变更
+main.go
+(修改)
++6
+-0
+查看变更
+编译并检查采购模块
+
+$go='C:\Program Files\Go\bin\go.exe'; & $go build ./... 2>&1; Write-Output "BUILD_EXIT:$LASTEXITCODE"; & $go vet ./... 2>&1; Write-Output "VET_EXIT:$LASTEXITCODE"
+深度思考
+执行 0003 迁移并确认表、外键与现有主数据 ID
+
+$mysql='C:\Program Files\MySQL\MySQL Server 5.7\bin\mysql.exe'; $env:MYSQL_PWD='202612erp'; $OutputEncoding = New-Object System.Text.UTF8Encoding $false; [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; Get-Content -Raw -Encoding UTF8 'D:\work\wb\erp\migrations\0003_create_purchase_orders.sql' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp 2>&1; Write-Output "MIGRATE_EXIT:$LASTEXITCODE"; 'SHOW TABLES; SELECT id,sku,name,purchase_price FROM products ORDER BY id; SELECT id,code,name FROM suppliers ORDER BY id;' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp -t 2>&1; Write-Output "=== 外键检查 ==="; 'SELECT CONSTRAINT_NAME, TABLE_NAME, REFERENCED_TABLE_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA="erp" AND REFERENCED_TABLE_NAME IS NOT NULL;' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp -t 2>&1
+深度思考
+端到端验证采购订单建单、校验、单号递增与金额计算
+
+$env:PORT='18080'; $p = Start-Process -FilePath 'D:\work\wb\erp\bin\erp-server.exe' -PassThru -WorkingDirectory 'D:\work\wb\erp' -RedirectStandardOutput 'D:\work\wb\erp\bin\out.log' -RedirectStandardError 'D:\work\wb\erp\bin\err.log'; Start-Sleep -Milliseconds 1300; $base='http://127.0.0.1:18080'; function Body($resp) { $sr = New-Object IO.StreamReader($resp.GetResponseStream(), [Text.Encoding]::UTF8); return $sr.ReadToEnd() }; function Post($url,$body) { $b=[Text.Encoding]::UTF8.GetBytes($body); try { $x = Invoke-WebRequest $url -Method POST -Body $b -ContentType 'application/x-www-form-urlencoded' -MaximumRedirection 0 -UseBasicParsing; return @{Code=$x.StatusCode; Loc=$x.Headers['Location']; Body=''} } catch { $resp=$_.Exception.Response; return @{Code=$resp.StatusCode.value__; Loc=$resp.Headers['Location']; Body=(Body $resp)} } }; Write-Output "=== A: 列表（空） ==="; $r=Invoke-WebRequest "$base/purchase-orders" -UseBasicParsing; Write-Output ("status={0} 含空态提示={1}" -f $r.StatusCode, $r.Content.Contains('还没有采购订单')); Write-Output "=== B: 新建表单 ==="; $r2=Invoke-WebRequest "$base/purchase-orders/new" -UseBasicParsing; Write-Output ("status={0} 行数={1} 含供应商选项={2}" -f $r2.StatusCode, ([regex]::Matches($r2.Content,'name="product_id_\d"')).Count, $r2.Content.Contains('华东日用品供应站')); Write-Output "=== C: 建单（2 行明细） ==="; $res = Post "$base/purchase-orders" 'supplier_id=1&remark=%E6%BC%94%E7%A4%BA%E8%AE%A2%E5%8D%95&product_id_1=4&quantity_1=3&unit_price_1=18.4567&product_id_2=5&quantity_2=10&unit_price_2=12.8'; Write-Output ("status={0} Location={1}" -f $res.Code, $res.Loc); $detailUrl = "$base" + $res.Loc; Write-Output "=== D: 详情 ==="; $d=Invoke-WebRequest $detailUrl -UseBasicParsing; Write-Output ("status={0} 含单号={1} 含供应商={2} 含行金额55.37={3} 含合计183.37={4} 含草稿={5}" -f $d.StatusCode, $d.Content.Contains('PO2026121'), $d.Content.Contains('华东日用品供应站'), $d.Content.Contains('55.37'), $d.Content.Contains('183.37'), $d.Content.Contains('草稿')); Write-Output "=== E: 校验失败（供应商空 + 无明细） ==="; $e = Post "$base/purchase-orders" 'supplier_id=&remark='; Write-Output ("status={0} 供应商错={1} 明细错={2}" -f $e.Code, $e.Body.Contains('请选择供应商'), $e.Body.Contains('至少填写一行商品明细')); Write-Output "=== F: 同一商品填两行 ==="; $f = Post "$base/purchase-orders" 'supplier_id=1&product_id_1=4&quantity_1=1&unit_price_1=1&product_id_2=4&quantity_2=1&unit_price_2=1'; Write-Output ("status={0} 含重复提示={1}" -f $f.Code, $f.Body.Contains('同一商品只能填写一次')); Write-Output "=== G: 使用已停用商品 id=8 ==="; $g = Post "$base/purchase-orders" 'supplier_id=1&product_id_1=8&quantity_1=1&unit_price_1=3.2'; Write-Output ("status={0} 含不可用提示={1}" -f $g.Code, $g.Body.Contains('已停用或不存在')); Write-Output "=== H: 连续建单验证单号递增 ==="; $h1 = Post "$base/purchase-orders" 'supplier_id=2&product_id_1=6&quantity_1=2&unit_price_1=6.4'; Write-Output ("第2单 Location={0}" -f $h1.Loc); $h2 = Post "$base/purchase-orders" 'supplier_id=3&product_id_1=7&quantity_1=0.5&unit_price_1=23.75'; Write-Output ("第3单 Location={0}" -f $h2.Loc); Stop-Process -Id $p.Id -Force; Write-Output "=== 数据库 ==="; $mysql='C:\Program Files\MySQL\MySQL Server 5.7\bin\mysql.exe'; $env:MYSQL_PWD='202612erp'; $OutputEncoding = New-Object System.Text.UTF8Encoding $false; [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; 'SELECT id,order_no,supplier_id,status,total_amount FROM purchase_orders ORDER BY id; SELECT order_id,line_no,product_sku,quantity,unit_price,amount FROM purchase_order_items ORDER BY order_id,line_no; SELECT * FROM doc_no_seq;' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp -t 2>&1
+此时不应有 &。
+深度思考
+PowerShell 内联函数解析出错，改用脚本文件（转成带 BOM 的 UTF-8，避免中文乱码）：
+
+test_purchase.ps1
+(写入)
++68
+-0
+查看变更
+运行采购订单端到端测试脚本
+
+$src='D:\work\wb\erp\bin\test_purchase.ps1'; $dst='D:\work\wb\erp\bin\test_purchase_run.ps1'; [IO.File]::WriteAllText($dst, [IO.File]::ReadAllText($src, [Text.Encoding]::UTF8), (New-Object Text.UTF8Encoding $true)); & powershell -NoProfile -ExecutionPolicy Bypass -File $dst
+深度思考
+二进制是旧的（我上一轮只跑了 go build ./...，没重新生成 bin/erp-server.exe）。重新编译后再跑：
+
+重新生成最新二进制后运行测试
+
+$go='C:\Program Files\Go\bin\go.exe'; & $go build -o bin/erp-server.exe ./cmd/server 2>&1; Write-Output "BIN_EXIT:$LASTEXITCODE"; $dst='D:\work\wb\erp\bin\test_purchase_run.ps1'; & powershell -NoProfile -ExecutionPolicy Bypass -File $dst
+深度思考
+核对订单、明细与序号表的真实数据
+
+$mysql='C:\Program Files\MySQL\MySQL Server 5.7\bin\mysql.exe'; $env:MYSQL_PWD='202612erp'; $OutputEncoding = New-Object System.Text.UTF8Encoding $false; [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; 'SELECT id,order_no,supplier_id,status,total_amount FROM purchase_orders ORDER BY id; SELECT order_id,line_no,product_sku,quantity,unit_price,amount FROM purchase_order_items ORDER BY order_id,line_no; SELECT doc_type,biz_date,seq FROM doc_no_seq;' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp -t 2>&1
+service.go
+(修改)
++4
+-1
+查看变更
+深度思考
+修复后回归验证"无明细"提示的两种情况
+
+$go='C:\Program Files\Go\bin\go.exe'; & $go build ./... 2>&1; Write-Output "BUILD:$LASTEXITCODE"; & $go build -o bin/erp-server.exe ./cmd/server 2>&1; $env:PORT='18080'; $p = Start-Process -FilePath 'D:\work\wb\erp\bin\erp-server.exe' -PassThru -WorkingDirectory 'D:\work\wb\erp' -RedirectStandardOutput 'D:\work\wb\erp\bin\o.log' -RedirectStandardError 'D:\work\wb\erp\bin\e.log'; Start-Sleep -Milliseconds 1400; $u='http://127.0.0.1:18080/purchase-orders'; try { Invoke-WebRequest $u -Method POST -Body ([Text.Encoding]::UTF8.GetBytes('supplier_id=&remark=')) -ContentType 'application/x-www-form-urlencoded' -MaximumRedirection 0 -UseBasicParsing } catch { $r1=$_.Exception.Response; $t1=(New-Object IO.StreamReader($r1.GetResponseStream(),[Text.Encoding]::UTF8)).ReadToEnd(); Write-Output ("无供应商+无明细 -> {0} 供应商错={1} 明细错={2}" -f $r1.StatusCode.value__, $t1.Contains('请选择供应商'), $t1.Contains('至少填写一行商品明细')) }; try { Invoke-WebRequest $u -Method POST -Body ([Text.Encoding]::UTF8.GetBytes('supplier_id=1&remark=')) -ContentType 'application/x-www-form-urlencoded' -MaximumRedirection 0 -UseBasicParsing } catch { $r2=$_.Exception.Response; $t2=(New-Object IO.StreamReader($r2.GetResponseStream(),[Text.Encoding]::UTF8)).ReadToEnd(); Write-Output ("有供应商+无明细 -> {0} 明细错={1}" -f $r2.StatusCode.value__, $t2.Contains('至少填写一行商品明细')) }; Stop-Process -Id $p.Id -Force
+深度思考
+清理临时测试脚本
+
+Remove-Item 'D:\work\wb\erp\bin\test_purchase.ps1','D:\work\wb\erp\bin\test_purchase_run.ps1' -Force -ErrorAction SilentlyContinue; Write-Output "cleaned"
+README.md
+(修改)
++1
+-1
+查看变更
+README.md
+(修改)
++4
+-0
+查看变更
+README.md
+(修改)
++1
+-0
+查看变更
+README.md
+(修改)
++2
+-0
+查看变更
+learning-log.md
+(修改)
++52
+-2
+查看变更
+深度思考
+在 2 files 中未发现 linter 错误
+确认工作区、迁移文件与单据数据
+
+git status --short; Write-Output "=== 迁移文件 ==="; Get-ChildItem migrations | Select-Object Name; Write-Output "=== 当前单据 ==="; $mysql='C:\Program Files\MySQL\MySQL Server 5.7\bin\mysql.exe'; $env:MYSQL_PWD='202612erp'; $OutputEncoding = New-Object System.Text.UTF8Encoding $false; [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; 'SELECT id,order_no,status,total_amount FROM purchase_orders ORDER BY id;' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp -t 2>&1
+深度思考
+本轮完成：采购订单建单（事务 + 单号 + 明细快照）
+改动
+文件	内容
+migrations/0003_create_purchase_orders.sql	doc_no_seq（单号计数器）+ purchase_orders（表头）+ purchase_order_items（明细，含快照列、外键）
+internal/purchase/model.go	状态常量 + StatusText/StatusClass/IsDraft
+internal/purchase/repo.go	事务建单（取号→表头→明细→汇总）、列表/详情/明细、下拉选项
+internal/purchase/service.go	供应商与逐行明细校验、字段错误定位到行
+internal/purchase/handler.go	列表 / 新建 / 提交 / 详情（路径参数）
+internal/decimal/decimal.go（新增）	价格/数量格式校验，与 DDL 的 DECIMAL 定义同步；商品模块已改用
+internal/web/templates/purchase_order_{list,new,detail}.html	三个页面
+app.css / layout.html / main.go	状态标签样式、导航、4 条路由
+README.md / docs/learning-log.md	路由表、条目 7（6 道自测题 + 2 条新踩坑）
+验证结果（真实输出）
+code
+复制
+插入
+新建文件
+保存
+应用
+A. GET /purchase-orders          -> 200 空态提示
+B. GET /purchase-orders/new      -> 200，明细行数=5，供应商下拉有数据
+C. POST 建单（2 行明细）          -> 303 Location=/purchase-orders/1
+D. GET 详情                       -> 200 含单号/供应商/行金额 55.37/合计 183.37/状态草稿
+E. 无供应商 + 无明细              -> 400 供应商错、明细错（修复后）
+F. 同一商品填两行                 -> 400「同一商品只能填写一次」
+G. 使用已停用商品 id=8            -> 400「已停用或不存在」
+H. 连续建单                       -> 单号 0002、0003 递增
+
+数据库：
+id=1  PO20261211-0001  总 183.37   （3 × 18.4567 = 55.3701 → 55.37；10 × 12.8 = 128.00）
+id=3  PO20261211-0002  总 12.80
+id=4  PO20261211-0003  总 11.88    （0.5 × 23.75 = 11.875 → 11.88，四舍五入到分）
+doc_no_seq: PO / 2026-12-11 / seq=3
+一个很有价值的实测对比（面试可直接讲）
+G 那次失败是在事务里查出商品已停用，于是整个事务回滚。结果是：
+
+单号没有空洞：0001 / 0002 / 0003 连续 —— 因为 doc_no_seq.seq 的 +1 也在事务里，回滚时一起撤销；
+自增 ID 有空洞：1 → 3，跳过了 2 —— MySQL 的自增值不参与回滚。
+所以"业务单号"和"数据库主键"是两种东西：单号给人看，要求连续可对账；主键给系统用，只保证唯一。不能用自增 ID 冒充单号，也不能反过来假设 ID 连续。
+
+两个自我修正 / 踩坑
+E 一开始只报了供应商错误：我写的条件是"没有明细 且 没有其他错误"才提示——用户改完供应商再提交才被告知没填明细，要多一次往返。已改成无条件提示，并回归验证了两种情况。
+第一次跑测试全部 404：因为只执行了 go build ./...（仅编译检查），没有重新生成 bin/erp-server.exe，跑的是上一轮的旧二进制。已记入日志踩坑表——以后改完代码必须先重建再验证。
+PowerShell 内联 function 又踩了一次解析错误，测试逻辑改成 .ps1 文件（含中文必须存成 UTF-8 带 BOM）。
+你可以自己试
+powershell
+复制
+插入
+新建文件
+保存
+插入到终端
+应用
+$env:MYSQL_PWD='202612erp'
+$OutputEncoding = New-Object System.Text.UTF8Encoding $false
+Get-Content -Raw -Encoding UTF8 'migrations\0003_create_purchase_orders.sql' | mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u erp_a erp
+
+go build -o bin/erp-server.exe ./cmd/server
+.\bin\erp-server.exe
+打开 http://127.0.0.1:8080/purchase-orders/new，选供应商、填两行（数量 3 / 单价 18.4567，数量 10 / 单价 12.8），保存后看详情页的合计是不是 183.37——这就是"金额由后端算"的证据。
+
+明确未验证项
+审核 / 入库 / 库存变化：完全没有（下一轮）。
+并发建单：单号设计上靠行锁串行化，但没有做并发压测证明两个同时提交的请求拿到不同序号。这个我会在入库那一轮顺带补一个并发小实验。
+编辑草稿、删除草稿：没有。
+Linux 未跑。
+下一步：审核 + 入库
+我计划这样做，需要你确认两点：
+
+审核：只做状态校验（草稿→已审核），校验时顺手确认供应商/商品仍是启用状态；不做审批流。
+入库：新建 purchase_receipts + purchase_receipt_items，在同一事务里做：写入库单 → 增加 inventory_balances → 写 inventory_movements → 订单状态改「已完成」。应付账款放到再下一轮（财务模块单独做，避免一次引入太多概念）。
+需要你拍板的是库存表形态：V1.0 是单仓库，我倾向 inventory_balances 仍保留 warehouse_id 字段但固定为 1——多花一个字段，换来以后加仓库不用改表结构。同意吗？
+
+
+
