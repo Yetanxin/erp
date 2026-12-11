@@ -1,0 +1,54 @@
+{{define "content"}}
+<div class="page-head">
+  <h1>新增供应商</h1>
+  <a class="link" href="/suppliers">← 返回列表</a>
+</div>
+
+<form class="form" method="post" action="/suppliers" novalidate>
+  <div class="row">
+    <div class="field">
+      <label for="code">供应商编码 <span class="req">*</span></label>
+      <input id="code" name="code" value="{{.In.Code}}" maxlength="32" autocomplete="off" placeholder="如 GYS-001">
+      {{with .Errors.Get "code"}}<p class="err">{{.}}</p>{{end}}
+      <p class="hint">业务唯一，大小写不敏感。</p>
+    </div>
+
+    <div class="field">
+      <label for="name">供应商名称 <span class="req">*</span></label>
+      <input id="name" name="name" value="{{.In.Name}}" maxlength="128" placeholder="如 华东日用品供应站">
+      {{with .Errors.Get "name"}}<p class="err">{{.}}</p>{{end}}
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="field">
+      <label for="contact">联系人</label>
+      <input id="contact" name="contact" value="{{.In.Contact}}" maxlength="64" placeholder="如 张三">
+      {{with .Errors.Get "contact"}}<p class="err">{{.}}</p>{{end}}
+    </div>
+
+    <div class="field">
+      <label for="phone">联系电话</label>
+      <input id="phone" name="phone" value="{{.In.Phone}}" maxlength="32" placeholder="如 13800000000">
+      {{with .Errors.Get "phone"}}<p class="err">{{.}}</p>{{end}}
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="address">地址</label>
+    <input id="address" name="address" value="{{.In.Address}}" maxlength="255" placeholder="如 上海市普陀区某某路 88 号">
+    {{with .Errors.Get "address"}}<p class="err">{{.}}</p>{{end}}
+  </div>
+
+  <div class="field">
+    <label for="remark">备注</label>
+    <textarea id="remark" name="remark" rows="3" maxlength="255">{{.In.Remark}}</textarea>
+    {{with .Errors.Get "remark"}}<p class="err">{{.}}</p>{{end}}
+  </div>
+
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary">保存</button>
+    <a class="btn btn-ghost" href="/suppliers">取消</a>
+  </div>
+</form>
+{{end}}

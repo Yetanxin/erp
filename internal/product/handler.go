@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 
+	"github.com/Yetanxin/erp/internal/form"
 	"github.com/Yetanxin/erp/internal/web"
 )
 
@@ -37,7 +38,7 @@ type listPage struct {
 type formPage struct {
 	Title  string
 	In     CreateInput
-	Errors *FieldError
+	Errors *form.FieldError
 }
 
 // List 处理 GET /products。
@@ -102,7 +103,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 错误分三类处理：字段校验 / 业务冲突 / 系统故障。
-	var fieldErr *FieldError
+	var fieldErr *form.FieldError
 	switch {
 	case errors.As(err, &fieldErr):
 		// 校验失败：重新渲染表单并标红，HTTP 400。
@@ -111,13 +112,9 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, ErrSKUExists):
 		// 编码重复：这是"和已有数据冲突"，语义上更接近 409 Conflict。
 		// 提示挂在 sku 字段上，用户体验上和校验错误一致。
-		h.renderForm(w, http.StatusConflict, formPage{
-			Title: "新增商品",
-			In:    in,
-			Errors: &FieldError{Fields: map[string]string{
-				"sku": "该商品编码已存在，请换一个",
-			}},
-		})
+		dupErr := form.New()
+		dupErr.Add("sku", "该商品编码已存在，请换一个")
+		h.renderForm(w, http.StatusConflict, formPage{Title: "新增商品", In: in, Errors: dupErr})
 
 	default:
 		log.Printf("product: 新增商品失败: %v", err)

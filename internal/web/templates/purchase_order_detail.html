@@ -1,0 +1,51 @@
+{{define "content"}}
+<div class="page-head">
+  <h1>采购订单 <span class="mono">{{.Order.OrderNo}}</span></h1>
+  <span class="tag tag-{{.Order.StatusClass}}">{{.Order.StatusText}}</span>
+  <a class="link push-right" href="/purchase-orders">← 返回列表</a>
+</div>
+
+<div class="card">
+  <dl class="kv">
+    <dt>供应商</dt>
+    <dd>{{.Order.SupplierName}}</dd>
+    <dt>合计金额</dt>
+    <dd class="num-strong">{{.Order.TotalAmount}}</dd>
+    <dt>备注</dt>
+    <dd>{{if .Order.Remark}}{{.Order.Remark}}{{else}}<span class="muted">无</span>{{end}}</dd>
+    <dt>创建时间</dt>
+    <dd class="mono">{{.Order.CreatedAt.Format "2006-01-02 15:04:05"}}</dd>
+  </dl>
+</div>
+
+<table class="grid">
+  <thead>
+    <tr>
+      <th>行号</th>
+      <th>商品编码</th>
+      <th>商品名称</th>
+      <th>单位</th>
+      <th class="num">数量</th>
+      <th class="num">单价</th>
+      <th class="num">金额</th>
+    </tr>
+  </thead>
+  <tbody>
+    {{range .Items}}
+    <tr>
+      <td>{{.LineNo}}</td>
+      <td class="mono">{{.ProductSKU}}</td>
+      <td>{{.ProductName}}</td>
+      <td>{{.Unit}}</td>
+      <td class="num">{{.Quantity}}</td>
+      <td class="num">{{.UnitPrice}}</td>
+      <td class="num">{{.Amount}}</td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+
+{{if .Order.IsDraft}}
+<p class="hint">当前为草稿状态。审核、入库、库存变化将在下一步实现。</p>
+{{end}}
+{{end}}

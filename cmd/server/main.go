@@ -16,7 +16,9 @@ import (
 
 	"github.com/Yetanxin/erp/internal/config"
 	"github.com/Yetanxin/erp/internal/product"
+	"github.com/Yetanxin/erp/internal/purchase"
 	"github.com/Yetanxin/erp/internal/store"
+	"github.com/Yetanxin/erp/internal/supplier"
 	"github.com/Yetanxin/erp/internal/web"
 )
 
@@ -59,6 +61,14 @@ func main() {
 	productService := product.NewService(productRepo)
 	productHandler := product.NewHandler(productService, renderer)
 
+	supplierRepo := supplier.NewRepo(db)
+	supplierService := supplier.NewService(supplierRepo)
+	supplierHandler := supplier.NewHandler(supplierService, renderer)
+
+	purchaseRepo := purchase.NewRepo(db)
+	purchaseService := purchase.NewService(purchaseRepo)
+	purchaseHandler := purchase.NewHandler(purchaseService, renderer)
+
 	// 5) 注册路由。所有路由集中在这一处，
 	// 以后加鉴权/日志中间件只需在这里包一层，不必去改每个 handler。
 	mux := http.NewServeMux()
@@ -72,6 +82,16 @@ func main() {
 	mux.HandleFunc("GET /products", productHandler.List)
 	mux.HandleFunc("GET /products/new", productHandler.NewForm)
 	mux.HandleFunc("POST /products", productHandler.Create)
+
+	mux.HandleFunc("GET /suppliers", supplierHandler.List)
+	mux.HandleFunc("GET /suppliers/new", supplierHandler.NewForm)
+	mux.HandleFunc("POST /suppliers", supplierHandler.Create)
+
+	// {id} 是 Go 1.22 的路径参数写法，handler 里用 r.PathValue("id") 取值。
+	mux.HandleFunc("GET /purchase-orders", purchaseHandler.List)
+	mux.HandleFunc("GET /purchase-orders/new", purchaseHandler.NewForm)
+	mux.HandleFunc("POST /purchase-orders", purchaseHandler.Create)
+	mux.HandleFunc("GET /purchase-orders/{id}", purchaseHandler.Detail)
 
 	// "{$}" 表示"只匹配根路径 /"，不会像旧写法 "/" 那样兜住所有未匹配路径。
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {

@@ -1,0 +1,41 @@
+{{define "content"}}
+<div class="page-head">
+  <h1>采购订单</h1>
+  <span class="muted">共 {{len .Orders}} 条（最多展示 200 条）</span>
+  <a class="btn btn-primary push-right" href="/purchase-orders/new">新建采购订单</a>
+</div>
+
+{{if .Orders}}
+<table class="grid">
+  <thead>
+    <tr>
+      <th>单号</th>
+      <th>供应商</th>
+      <th>状态</th>
+      <th class="num">合计金额</th>
+      <th>备注</th>
+      <th>创建时间</th>
+      <th>操作</th>
+    </tr>
+  </thead>
+  <tbody>
+    {{range .Orders}}
+    <tr>
+      <td class="mono">{{.OrderNo}}</td>
+      <td>{{.SupplierName}}</td>
+      <td><span class="tag tag-{{.StatusClass}}">{{.StatusText}}</span></td>
+      <td class="num">{{.TotalAmount}}</td>
+      <td>{{.Remark}}</td>
+      <td class="mono">{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
+      <td><a class="link" href="/purchase-orders/{{.ID}}">详情</a></td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+{{else}}
+<div class="empty">
+  <p>还没有采购订单。</p>
+  <p class="muted">新建时会自动生成单号（PO + 日期 + 当天序号），保存后为「草稿」状态。</p>
+</div>
+{{end}}
+{{end}}

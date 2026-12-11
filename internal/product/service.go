@@ -3,10 +3,12 @@ package product
 import (
 	"context"
 	"errors"
-	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/Yetanxin/erp/internal/decimal"
+	"github.com/Yetanxin/erp/internal/form"
 )
 
 // ErrSKUExists 表示"商品编码重复"这一类业务失败。
@@ -45,40 +47,8 @@ const (
 	remarkMaxLen   = 255
 )
 
-// 价格 DECIMAL(12,4)：整数最多 8 位、小数最多 4 位。
-// 数量 DECIMAL(14,3)：整数最多 11 位、小数最多 3 位。
-//
-// 用正则校验格式而不是 strconv.ParseFloat，有两个好处：
-//  1. 不经过浮点，不会引入精度误差；
-//  2. 能精确限制"小数位数"，而 ParseFloat 对 0.00001 是接受还是拒绝无法表达。
-var (
-	rePrice = regexp.MustCompile(`^(0|[1-9]\d{0,7})(\.\d{1,4})?$`)
-	reQty   = regexp.MustCompile(`^(0|[1-9]\d{0,10})(\.\d{1,3})?$`)
-)
-
-// FieldError 按字段收集校验错误，最终直接渲染到表单对应输入框下方。
-type FieldError struct {
-	Fields map[string]string
-}
-
-func (e *FieldError) Error() string {
-	return "表单校验未通过"
-}
-
-// Get 供模板调用：{{with .Errors.Get "sku"}}...
-//
-// 接收者用指针且允许 nil：表单第一次打开时根本没有错误对象，
-// 这时 .Errors 是 nil，方法返回空字符串而不是 panic。
-func (e *FieldError) Get(field string) string {
-	if e == nil {
-		return ""
-	}
-	return e.Fields[field]
-}
-
-func (e *FieldError) add(field, msg string) {
-	e.Fields[field] = msg
-}
+// 价格与数量的格式规则统一放在 internal/decimal，
+// 保证与数据库的 DECIMAL 定义同步，不在各模块各写一份正则。
 
 // Service 承载业务规则：校验、归一化、把数据库错误翻译成业务错误。
 // 这一层不碰 HTTP，也不写 SQL，因此可以被单独的单元测试覆盖。
@@ -113,8 +83,8 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (int64, error) {
 
 // normalizeCreateInput 做三件事：去首尾空格、补默认值、逐字段校验。
 // 返回"清洗后的输入"，因为写库必须用清洗后的值，而不是原始表单值。
-func normalizeCreateInput(in CreateInput) (CreateInput, *FieldError) {
-	errs := &FieldError{Fields: make(map[string]string, 4)}
+func normalizeCreateInput(in CreateInput) (CreateInput, *form.FieldError) {
+	errs := form.New()
 
 	in.SKU = strings.TrimSpace(in.SKU)
 	in.Name = strings.TrimSpace(in.Name)
@@ -142,25 +112,25 @@ func normalizeCreateInput(in CreateInput) (CreateInput, *FieldError) {
 	// "商品"是 2 个字符但 6 个字节。
 	checkLen := func(field, label, value string, max int) {
 		if utf8.RuneCountInString(value) > max {
-			errs.add(field, label+"最多 "+strconv.Itoa(max)+" 个字符")
+			errs.Add(field, label+"最多 "+strconv.Itoa(max)+" 个字符")
 		}
 	}
 
 	switch {
 	case in.SKU == "":
-		errs.add("sku", "商品编码不能为空")
+		errs.Add("sku", "商品编码不能为空")
 	default:
 		checkLen("sku", "商品编码", in.SKU, skuMaxLen)
 	}
 
 	if in.Name == "" {
-		errs.add("name", "商品名称不能为空")
+		errs.Add("name", "商品名称不能为空")
 	} else {
 		checkLen("name", "商品名称", in.Name, nameMaxLen)
 	}
 
 	if in.Unit == "" {
-		errs.add("unit", "计量单位不能为空")
+		errs.Add("unit", "计量单位不能为空")
 	} else {
 		checkLen("unit", "计量单位", in.Unit, unitMaxLen)
 	}
@@ -169,17 +139,17 @@ func normalizeCreateInput(in CreateInput) (CreateInput, *FieldError) {
 	checkLen("category", "分类", in.Category, categoryMaxLen)
 	checkLen("remark", "备注", in.Remark, remarkMaxLen)
 
-	if !rePrice.MatchString(in.PurchasePrice) {
-		errs.add("purchase_price", "采购价需为最多 8 位整数、4 位小数的非负数，如 12.3456")
+	if !decimal.IsPrice(in.PurchasePrice) {
+		errs.Add("purchase_price", "采购价需为最多 8 位整数、4 位小数的非负数，如 12.3456")
 	}
-	if !rePrice.MatchString(in.SalePrice) {
-		errs.add("sale_price", "销售价需为最多 8 位整数、4 位小数的非负数，如 19.9")
+	if !decimal.IsPrice(in.SalePrice) {
+		errs.Add("sale_price", "销售价需为最多 8 位整数、4 位小数的非负数，如 19.9")
 	}
-	if !reQty.MatchString(in.SafetyStock) {
-		errs.add("safety_stock", "安全库存需为最多 11 位整数、3 位小数的非负数")
+	if !decimal.IsQty(in.SafetyStock) {
+		errs.Add("safety_stock", "安全库存需为最多 11 位整数、3 位小数的非负数")
 	}
 
-	if len(errs.Fields) > 0 {
+	if errs.Any() {
 		return in, errs
 	}
 	return in, nil

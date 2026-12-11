@@ -1,0 +1,47 @@
+{{define "content"}}
+<div class="page-head">
+  <h1>供应商列表</h1>
+  <span class="muted">共 {{len .Suppliers}} 条（最多展示 200 条）</span>
+  <a class="btn btn-primary push-right" href="/suppliers/new">新增供应商</a>
+</div>
+
+{{if .Suppliers}}
+<table class="grid">
+  <thead>
+    <tr>
+      <th>编码</th>
+      <th>名称</th>
+      <th>联系人</th>
+      <th>联系电话</th>
+      <th>地址</th>
+      <th>备注</th>
+      <th>状态</th>
+    </tr>
+  </thead>
+  <tbody>
+    {{range .Suppliers}}
+    <tr>
+      <td class="mono">{{.Code}}</td>
+      <td>{{.Name}}</td>
+      <td>{{.Contact}}</td>
+      <td class="mono">{{.Phone}}</td>
+      <td>{{.Address}}</td>
+      <td>{{.Remark}}</td>
+      <td>
+        {{if .Enabled}}
+          <span class="tag tag-on">启用</span>
+        {{else}}
+          <span class="tag tag-off">停用</span>
+        {{end}}
+      </td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+{{else}}
+<div class="empty">
+  <p>还没有供应商数据。</p>
+  <p class="muted">采购订单需要先有供应商，可先新增一条。</p>
+</div>
+{{end}}
+{{end}}

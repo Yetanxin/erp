@@ -7,7 +7,7 @@
 
 ## 当前进度
 
-第 4 步：商品列表 + 新增商品（服务层登场，含服务端校验与唯一约束处理）。
+第 6 步：商品（列表/新增）+ 供应商（列表/新增）+ 采购订单（列表/新建草稿/详情）。下一步做审核与入库。
 
 已实现路由：
 
@@ -17,6 +17,13 @@
 | `GET /products` | 商品列表页 |
 | `GET /products/new` | 新增商品表单 |
 | `POST /products` | 提交新增（成功 303 跳转列表；校验失败 400；编码重复 409） |
+| `GET /suppliers` | 供应商列表页 |
+| `GET /suppliers/new` | 新增供应商表单 |
+| `POST /suppliers` | 提交新增（状态码语义同商品） |
+| `GET /purchase-orders` | 采购订单列表 |
+| `GET /purchase-orders/new` | 新建采购订单（固定 5 行明细） |
+| `POST /purchase-orders` | 建单，成功 303 跳转详情 |
+| `GET /purchase-orders/{id}` | 采购订单详情 |
 | `GET /` | 302 跳转到 `/products` |
 | `GET /static/` | 静态资源（CSS） |
 
@@ -72,6 +79,8 @@ FLUSH PRIVILEGES;
 当前已执行：
 
 - `0001_init.sql` —— 建 `products` 表
+- `0002_create_suppliers.sql` —— 建 `suppliers` 表
+- `0003_create_purchase_orders.sql` —— 建 `doc_no_seq`、`purchase_orders`、`purchase_order_items`
 
 执行方式（PowerShell）：
 
@@ -102,7 +111,8 @@ $OutputEncoding = New-Object System.Text.UTF8Encoding $false
 Get-Content -Raw -Encoding UTF8 'seeds\demo_products.sql' | mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp
 ```
 
-脚本可重复执行（靠 `sku` 唯一索引 + `ON DUPLICATE KEY UPDATE` 保证幂等）。
+可用脚本：`seeds/demo_products.sql`（5 条商品）、`seeds/demo_suppliers.sql`（3 条供应商）。
+两者都可重复执行（靠唯一索引 + `ON DUPLICATE KEY UPDATE` 保证幂等）。
 
 ## 运行
 
@@ -140,7 +150,11 @@ cmd/server/         进程入口，只做装配：读配置 -> 连库 -> 加载�
 internal/config/    配置读取（环境变量 + 极简 .env 解析）
 internal/store/     数据库连接池（不认识业务表）
 internal/web/       HTTP 公共层：模板渲染、embed 静态资源
-internal/product/   商品业务域：handler（HTTP）-> repo（SQL）；service 待业务规则出现时加入
+internal/product/   商品业务域：handler（HTTP）-> service（规则）-> repo（SQL）
+internal/supplier/  供应商业务域，结构与 product 一致
+internal/purchase/  采购订单（含事务建单、单号生成、明细快照）
+internal/form/      表单字段错误的通用载体（多模块共用）
+internal/decimal/   十进制字符串格式校验（与数据库 DECIMAL 定义同步）
 internal/<模块>/    后续模块同此结构（purchase、inventory、finance …）
 migrations/         结构变更脚本，按编号手动执行，只能追加
 seeds/              演示数据脚本，可选执行

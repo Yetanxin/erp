@@ -1,0 +1,70 @@
+{{define "content"}}
+<div class="page-head">
+  <h1>新建采购订单</h1>
+  <a class="link push-right" href="/purchase-orders">← 返回列表</a>
+</div>
+
+<form class="form form-wide" method="post" action="/purchase-orders" novalidate>
+  <div class="field">
+    <label for="supplier_id">供应商 <span class="req">*</span></label>
+    <select id="supplier_id" name="supplier_id">
+      <option value="">请选择供应商</option>
+      {{range .Suppliers}}
+      <option value="{{.ID}}" {{if eq $.SupplierID (printf "%d" .ID)}}selected{{end}}>{{.Code}} · {{.Name}}</option>
+      {{end}}
+    </select>
+    {{with .Errors.Get "supplier_id"}}<p class="err">{{.}}</p>{{end}}
+    <p class="hint">只列出启用状态的供应商。</p>
+  </div>
+
+  <h2 class="sub-head">商品明细</h2>
+  {{with .Errors.Get "lines"}}<p class="err">{{.}}</p>{{end}}
+
+  <table class="grid grid-form">
+    <thead>
+      <tr>
+        <th style="width:44%">商品</th>
+        <th style="width:18%">数量</th>
+        <th style="width:22%">单价</th>
+        <th>行金额</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{range .Rows}}
+      {{$row := .}}
+      <tr>
+        <td>
+          <select name="product_id_{{.Index}}">
+            <option value="">（本行不填）</option>
+            {{range $.Products}}
+            <option value="{{.ID}}" {{if eq $row.ProductID (printf "%d" .ID)}}selected{{end}}>{{.SKU}} · {{.Name}}（参考价 {{.PurchasePrice}}）</option>
+            {{end}}
+          </select>
+          {{with $.Errors.Get (printf "product_id_%d" $row.Index)}}<p class="err">{{.}}</p>{{end}}
+        </td>
+        <td>
+          <input name="quantity_{{.Index}}" value="{{.Quantity}}" inputmode="decimal" placeholder="0.000">
+          {{with $.Errors.Get (printf "quantity_%d" $row.Index)}}<p class="err">{{.}}</p>{{end}}
+        </td>
+        <td>
+          <input name="unit_price_{{.Index}}" value="{{.UnitPrice}}" inputmode="decimal" placeholder="0.0000">
+          {{with $.Errors.Get (printf "unit_price_%d" $row.Index)}}<p class="err">{{.}}</p>{{end}}
+        </td>
+        <td class="muted">由系统计算</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  <p class="hint">留空的行会被忽略；同一商品只能填在一行。行金额 = 数量 × 单价（由数据库按 DECIMAL 计算并四舍五入到分）。</p>
+
+  <div class="field">
+    <label for="remark">备注</label>
+    <textarea id="remark" name="remark" rows="2" maxlength="255">{{.Remark}}</textarea>
+  </div>
+
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary">保存为草稿</button>
+    <a class="btn btn-ghost" href="/purchase-orders">取消</a>
+  </div>
+</form>
+{{end}}
