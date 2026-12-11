@@ -5,6 +5,26 @@
   <a class="link push-right" href="/purchase-orders">← 返回列表</a>
 </div>
 
+{{if .Message}}
+<div class="alert alert-err">{{.Message}}</div>
+{{end}}
+
+{{if or .Order.IsDraft .Order.IsApproved}}
+<div class="actions">
+  {{if .Order.IsDraft}}
+  <form method="post" action="/purchase-orders/{{.Order.ID}}/approve">
+    <button type="submit" class="btn btn-primary">审核订单</button>
+  </form>
+  {{end}}
+  {{if .Order.IsApproved}}
+  <form method="post" action="/purchase-orders/{{.Order.ID}}/receive">
+    <button type="submit" class="btn btn-primary">确认入库</button>
+  </form>
+  {{end}}
+  <span class="muted">操作会立即生效，且不可撤销</span>
+</div>
+{{end}}
+
 <div class="card">
   <dl class="kv">
     <dt>供应商</dt>
@@ -45,7 +65,23 @@
   </tbody>
 </table>
 
+{{/* 已入库的订单展示入库单信息，方便对账与追溯 */}}
+{{if .Receipt.Found}}
+<div class="card">
+  <dl class="kv">
+    <dt>入库单号</dt>
+    <dd class="mono">{{.Receipt.ReceiptNo}}</dd>
+    <dt>入库时间</dt>
+    <dd class="mono">{{.Receipt.CreatedAt.Format "2006-01-02 15:04:05"}}</dd>
+    <dt>库存变化</dt>
+    <dd>已写入库存余额与库存流水（仓库：默认仓库）</dd>
+  </dl>
+</div>
+{{end}}
+
 {{if .Order.IsDraft}}
-<p class="hint">当前为草稿状态。审核、入库、库存变化将在下一步实现。</p>
+<p class="hint">草稿状态：可以审核。审核通过后才能入库。</p>
+{{else if .Order.IsApproved}}
+<p class="hint">已审核：等待入库。入库会一次性完成整单收货并增加库存。</p>
 {{end}}
 {{end}}

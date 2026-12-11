@@ -160,3 +160,20 @@ func normalizeCreateInput(in CreateInput) (CreateParams, error) {
 func fieldName(prefix string, row int) string {
 	return prefix + "_" + strconv.Itoa(row)
 }
+
+// Approve 审核订单（草稿 → 已审核）。
+// 这里不做额外校验：状态机与主数据校验必须和更新在同一个事务里，
+// 所以它们都在 repo.Approve 内完成，service 只负责转发。
+func (s *Service) Approve(ctx context.Context, id int64) error {
+	return s.repo.Approve(ctx, id)
+}
+
+// Receive 确认入库（已审核 → 已完成），返回入库单号。
+func (s *Service) Receive(ctx context.Context, id int64) (string, error) {
+	return s.repo.Receive(ctx, id)
+}
+
+// ReceiptByOrder 查询订单对应的入库单，供详情页展示。
+func (s *Service) ReceiptByOrder(ctx context.Context, orderID int64) (ReceiptInfo, error) {
+	return s.repo.ReceiptByOrder(ctx, orderID)
+}

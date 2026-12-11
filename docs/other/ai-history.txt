@@ -1061,3 +1061,237 @@ Linux 未跑。
 
 
 
+同意，继续下一步
+
+13:54
+CodeBuddy
+深度思考
+同意，开始实现审核 + 入库（含库存余额与流水）。
+
+0004_create_receipts_and_inventory.sql
+(写入)
++156
+-0
+查看变更
+深度思考
+model.go
+(修改)
++18
+-0
+查看变更
+repo.go
+(修改)
++12
+-2
+查看变更
+深度思考
+repo.go
+(修改)
++3
+-19
+查看变更
+repo.go
+(修改)
++1
+-0
+查看变更
+深度思考
+repo.go
+(修改)
++252
+-0
+查看变更
+深度思考
+service.go
+(修改)
++17
+-0
+查看变更
+handler.go
+(修改)
++5
+-3
+查看变更
+handler.go
+(修改)
++87
+-6
+查看变更
+深度思考
+purchase_order_detail.html
+(修改)
++20
+-0
+查看变更
+purchase_order_detail.html
+(修改)
++17
+-1
+查看变更
+app.css
+(修改)
++24
+-0
+查看变更
+main.go
+(修改)
++3
+-0
+查看变更
+编译并生成最新二进制
+
+$go='C:\Program Files\Go\bin\go.exe'; & $go build ./... 2>&1; Write-Output "BUILD:$LASTEXITCODE"; & $go vet ./... 2>&1; Write-Output "VET:$LASTEXITCODE"; & $go build -o bin/erp-server.exe ./cmd/server 2>&1; Write-Output "BIN:$LASTEXITCODE"
+深度思考
+执行 0004 迁移并确认默认仓库
+
+$mysql='C:\Program Files\MySQL\MySQL Server 5.7\bin\mysql.exe'; $env:MYSQL_PWD='202612erp'; $OutputEncoding = New-Object System.Text.UTF8Encoding $false; [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; Get-Content -Raw -Encoding UTF8 'D:\work\wb\erp\migrations\0004_create_receipts_and_inventory.sql' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp 2>&1; Write-Output "MIGRATE:$LASTEXITCODE"; 'SHOW TABLES; SELECT * FROM warehouses;' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp -t 2>&1
+test_receive.ps1
+(写入)
++64
+-0
+查看变更
+运行审核与入库端到端测试
+
+$src='D:\work\wb\erp\bin\test_receive.ps1'; $dst='D:\work\wb\erp\bin\test_receive_run.ps1'; [IO.File]::WriteAllText($dst, [IO.File]::ReadAllText($src, [Text.Encoding]::UTF8), (New-Object Text.UTF8Encoding $true)); & powershell -NoProfile -ExecutionPolicy Bypass -File $dst
+深度思考
+核对订单状态、入库单、库存余额、流水与账实一致性
+
+$mysql='C:\Program Files\MySQL\MySQL Server 5.7\bin\mysql.exe'; $env:MYSQL_PWD='202612erp'; $OutputEncoding = New-Object System.Text.UTF8Encoding $false; [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; 'SELECT id,order_no,status,total_amount FROM purchase_orders ORDER BY id;' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp -t 2>&1; 'SELECT id,receipt_no,order_id,warehouse_id,status,total_amount FROM purchase_receipts ORDER BY id;' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp -t 2>&1; 'SELECT receipt_id,line_no,product_sku,quantity,unit_price,amount FROM purchase_receipt_items ORDER BY receipt_id,line_no;' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp -t 2>&1; 'SELECT warehouse_id,product_id,quantity FROM inventory_balances ORDER BY product_id;' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp -t 2>&1; 'SELECT product_id,biz_type,biz_no,quantity_delta,balance_after FROM inventory_movements ORDER BY id;' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp -t 2>&1; 'SELECT doc_type,biz_date,seq FROM doc_no_seq ORDER BY doc_type;' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp -t 2>&1; Write-Output "=== 账实核对：流水求和 vs 余额 ==="; 'SELECT b.product_id, b.quantity AS balance, (SELECT COALESCE(SUM(m.quantity_delta),0) FROM inventory_movements m WHERE m.product_id=b.product_id AND m.warehouse_id=b.warehouse_id) AS sum_moves FROM inventory_balances b ORDER BY b.product_id;' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp -t 2>&1
+深度思考
+查清 id=5 的订单来源
+
+$mysql='C:\Program Files\MySQL\MySQL Server 5.7\bin\mysql.exe'; $env:MYSQL_PWD='202612erp'; $OutputEncoding = New-Object System.Text.UTF8Encoding $false; [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; 'SELECT id,order_no,supplier_id,status,remark,created_at FROM purchase_orders WHERE id=5; SELECT order_id,line_no,product_sku,quantity,unit_price,amount FROM purchase_order_items WHERE order_id=5;' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp -t 2>&1
+深度思考
+Order 5: remark "4", SP-1001 qty 10 × 5.00 = 50.00, created 13:10:07. That's not from my scripts (my remark was 演示订单 or empty). Created at 13:10 — that's between rounds. Probably the user manually created an order via the browser to try it out. remark "4" looks like a human typing.
+
+So: the user tested it themselves. Good — I should acknowledge and not delete their data.
+
+Note: this also means the user's manual test worked (order created).
+
+Now docs: README + learning-log 条目 8. Then final message.
+
+README:
+
+当前进度 第 7 步
+路由表 add 2 POST routes
+迁移 add 0004
+目录: no new dirs (purchase extended). Maybe mention inventory lives in purchase repo for now.
+learning-log 条目 8: L1:
+
+入库事务的 5 步与失败回滚
+库存余额 vs 流水的分工；upsert 原子性；balance_after 快照
+防重复过账的三道防线：状态机 + 唯一索引 uk_pr_order + 流水唯一键
+状态机校验必须在后端；为什么审核用 POST
+审核校验供应商/商品启用；入库不校验商品启用（账实优先）——真实业务判断
+账实核对：SUM(delta) == balance（实测）
+L2:
+
+FOR UPDATE 的作用与死锁风险
+nextDocNo 复用（PO/PR）
+详情页按状态渲染不同按钮
+错误映射：409 状态冲突 vs 400 校验
+L3:
+
+5.7 的 VALUES(col) 语法
+单仓库固定 id=1 的取舍
+自测题 6.
+
+Also mention 实测数据: 余额 3→6 累加、账实一致。
+
+Also add 踩坑? Nothing broke this round except... nothing. Good.
+
+Let me write docs then final message.
+
+Also cleanup test scripts.
+
+README edits:
+
+进度行: "第 6 步：..." → "第 7 步：… + 采购审核与入库（库存余额/流水/入库单）"
+路由表 + 2 rows
+迁移 + 0004
+Let me apply.
+
+清理临时测试脚本
+
+Remove-Item 'D:\work\wb\erp\bin\test_receive.ps1','D:\work\wb\erp\bin\test_receive_run.ps1' -Force -ErrorAction SilentlyContinue; Write-Output cleaned
+README.md
+(修改)
++1
+-1
+查看变更
+README.md
+(修改)
++2
+-0
+查看变更
+README.md
+(修改)
++1
+-0
+查看变更
+learning-log.md
+(修改)
++44
+-2
+查看变更
+深度思考
+在 2 files 中未发现 linter 错误
+确认工作区变更范围
+
+git status --short | Select-Object -First 30
+深度思考
+本轮完成：采购审核 + 入库（库存余额与流水打通）
+改动
+文件	内容
+migrations/0004_create_receipts_and_inventory.sql	warehouses（含默认仓库 id=1）、inventory_balances、inventory_movements、purchase_receipts、purchase_receipt_items
+internal/purchase/repo.go	Approve（FOR UPDATE + 主数据校验）、Receive（5 步事务）、ReceiptByOrder、抽出 nextDocNo 供 PO/PR 复用
+internal/purchase/{model,service,handler}.go	状态方法、ReceiptInfo、两个 POST 动作、详情页按状态渲染
+purchase_order_detail.html / app.css	审核/入库按钮、错误提示条、入库单信息块
+main.go	2 条 POST 路由
+README.md / docs/learning-log.md	路由表、条目 8（6 道自测题）
+验证结果（全部真实数据）
+code
+1. 草稿详情：含「审核订单」按钮，无入库按钮
+2. 审核      -> 303
+3. 重复审核  -> 409「当前状态不允许审核」
+4. 入库      -> 303
+5. 重复入库  -> 409「只有「已审核」的订单才能入库」
+6. 草稿直接入库（订单 4）-> 409
+7. 详情页    含入库单号 PR2026… / 状态「已完成」
+
+数据库：
+purchase_receipts:  PR20261211-0001 (order 1) / PR20261211-0002 (order 6)，均 status=1
+入库明细：          SP-1001 3.000×18.4567=55.37、SP-1002 10×12.8=128.00、SP-1001 3×18.5=55.50
+inventory_balances:  商品4 = 6.000（3+3 累加成功）、商品5 = 10.000
+inventory_movements: 3 条，balance_after 依次 3.000 → 10.000 → 6.000
+账实核对：          balance 与 SUM(quantity_delta) 两个商品完全一致 ✔
+doc_no_seq:          PO=5, PR=2（两类单号各自独立计数）
+三个值得记住的点（细节在条目 8）
+防重复过账有三道防线：状态机（应用层）→ uk_pr_order 一单一入库（表级）→ 流水唯一键 (biz_type,biz_id,product_id)（行级）。只靠 if status == 1 是挡不住并发和重试的。
+余额与流水分工：余额快查、流水可追溯，且 SUM(delta) = balance 可以当作账实核对的校验式——这次两个商品都对上了。
+审核校验商品启用，入库不校验：审核时拦下来提示准确；入库时货已经在仓库了，拒绝入库只会造成账实不符。这是业务判断，不是技术教条。
+一个小发现
+数据库里有一张 PO20261211-0004（id=5，备注 4，SP-1001 × 10 @ 5.00），时间 13:10，不是我创建的——应该是你手工点的。我没有动它，保持原样。如果你在试的时候发现哪里不顺手，直接告诉我，趁现在改成本最低。
+
+你可以自己试
+powershell
+go build -o bin/erp-server.exe ./cmd/server
+.\bin\erp-server.exe
+打开任意一张草稿订单 → 点「审核订单」→ 状态变「已审核」→ 点「确认入库」→ 状态变「已完成」，页面出现入库单号。然后再点一次入库，应该看到 409 提示。
+
+看库存：
+
+powershell
+$env:MYSQL_PWD='202612erp'
+$OutputEncoding = New-Object System.Text.UTF8Encoding $false
+'SELECT product_id,quantity FROM inventory_balances;' | mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u erp_a erp -t
+明确未验证项
+并发重复入库：设计上有三道防线，但我没有做并发压测（同时发两个 receive 请求）。这一项我建议在下一轮副带补上，用 Start-Job 并发发两个请求，观察是否只有一个成功。
+应付账款：没做（下一轮财务）。
+库存查询页面：没做，目前只能查 SQL。
+负库存防护：还没有出库业务，所以无从触发；等做销售出库时一起做（要用条件更新 UPDATE ... WHERE quantity >= ?）。
+Linux 未跑。
+下一步建议（二选一，你定）
+先做库存查询页（GET /inventory：余额列表 + 近期流水，只读）。好处是"进销存"里的"存"第一次可见，验收演示也完整；工作量小（1 个只读页面）。
+直接进财务：应付账款。入库后自动生成应付单，再做付款与核销。这是手册里最难的部分（多对多核销 + 金额分配），值得单独一轮认真做，也是面试最能讲的一块。
+我倾向 1 → 2（先把可视闭环补齐，再啃财务），但这属于你的取舍。

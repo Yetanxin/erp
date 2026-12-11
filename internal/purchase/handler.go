@@ -29,9 +29,11 @@ type listPage struct {
 }
 
 type detailPage struct {
-	Title string
-	Order Order
-	Items []Item
+	Title   string
+	Order   Order
+	Items   []Item
+	Receipt ReceiptInfo
+	Message string // 操作失败时展示在页面上方的提示
 }
 
 // formRow 是"新建订单"表单里的一行明细。
@@ -158,13 +160,74 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 
 // Detail 处理 GET /purchase-orders/{id}。
 func (h *Handler) Detail(w http.ResponseWriter, r *http.Request) {
-	// PathValue 来自 Go 1.22 的路径参数写法：路由注册成 "GET /purchase-orders/{id}"。
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil || id <= 0 {
+	id, ok := orderIDFromPath(r)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	h.renderDetail(w, r, id, http.StatusOK, "")
+}
+
+// Approve 处理 POST /purchase-orders/{id}/approve。
+//
+// 用 POST 而不是 GET：审核是"改变状态"的操作，GET 应该只读。
+// 如果把审核做成链接，浏览器预取/爬虫/用户误点都会触发状态变更。
+func (h *Handler) Approve(w http.ResponseWriter, r *http.Request) {
+	id, ok := orderIDFromPath(r)
+	if !ok {
 		http.NotFound(w, r)
 		return
 	}
 
+	if err := h.service.Approve(r.Context(), id); err != nil {
+		switch {
+		case errors.Is(err, ErrNotFound):
+			http.NotFound(w, r)
+		case errors.Is(err, ErrNotDraft):
+			h.renderDetail(w, r, id, http.StatusConflict, "该订单当前状态不允许审核（可能已被审核或已完成）")
+		case errors.Is(err, ErrSupplierUnavailable):
+			h.renderDetail(w, r, id, http.StatusConflict, "供应商已停用，无法审核。请先启用供应商或取消该订单")
+		case errors.Is(err, ErrProductUnavailable):
+			h.renderDetail(w, r, id, http.StatusConflict, "订单中有商品已停用，无法审核。请先启用相关商品")
+		default:
+			log.Printf("purchase: 审核订单 %d 失败: %v", id, err)
+			http.Error(w, "服务暂时不可用，请稍后重试", http.StatusInternalServerError)
+		}
+		return
+	}
+
+	// PRG：审核成功后跳回详情页，刷新不会重复审核。
+	http.Redirect(w, r, fmt.Sprintf("/purchase-orders/%d", id), http.StatusSeeOther)
+}
+
+// Receive 处理 POST /purchase-orders/{id}/receive。
+func (h *Handler) Receive(w http.ResponseWriter, r *http.Request) {
+	id, ok := orderIDFromPath(r)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+
+	receiptNo, err := h.service.Receive(r.Context(), id)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrNotFound):
+			http.NotFound(w, r)
+		case errors.Is(err, ErrNotApproved):
+			h.renderDetail(w, r, id, http.StatusConflict, "只有「已审核」的订单才能入库")
+		default:
+			log.Printf("purchase: 订单 %d 入库失败: %v", id, err)
+			http.Error(w, "入库失败，请稍后重试", http.StatusInternalServerError)
+		}
+		return
+	}
+
+	log.Printf("purchase: 订单 %d 入库成功，入库单号 %s", id, receiptNo)
+	http.Redirect(w, r, fmt.Sprintf("/purchase-orders/%d", id), http.StatusSeeOther)
+}
+
+// renderDetail 统一渲染详情页（正常访问、操作失败、状态冲突都走这里）。
+func (h *Handler) renderDetail(w http.ResponseWriter, r *http.Request, id int64, status int, message string) {
 	order, err := h.service.Get(r.Context(), id)
 	if errors.Is(err, ErrNotFound) {
 		http.NotFound(w, r)
@@ -183,13 +246,33 @@ func (h *Handler) Detail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	receipt, err := h.service.ReceiptByOrder(r.Context(), id)
+	if err != nil {
+		log.Printf("purchase: 查询订单 %d 的入库单失败: %v", id, err)
+		http.Error(w, "服务暂时不可用，请稍后重试", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
 	if err := h.renderer.Render(w, "purchase_order_detail.html", detailPage{
-		Title: "采购订单 " + order.OrderNo,
-		Order: order,
-		Items: items,
+		Title:   "采购订单 " + order.OrderNo,
+		Order:   order,
+		Items:   items,
+		Receipt: receipt,
+		Message: message,
 	}); err != nil {
 		log.Printf("purchase: 渲染采购订单详情失败: %v", err)
 	}
+}
+
+// orderIDFromPath 解析路径参数 {id}，非法值一律当作 404。
+func orderIDFromPath(r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		return 0, false
+	}
+	return id, true
 }
 
 // renderWithError 重新渲染表单：既要带上错误提示，也要回填用户填过的内容。

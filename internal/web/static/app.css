@@ -319,3 +319,27 @@ body {
   background: #f7eceb;
   color: #a13b30;
 }
+
+.alert {
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  font-size: 0.92rem;
+}
+
+.alert-err {
+  background: #fdecea;
+  border: 1px solid #f5c6c2;
+  color: #a13b30;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.actions form {
+  margin: 0;
+}

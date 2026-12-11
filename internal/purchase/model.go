@@ -68,6 +68,24 @@ func (o Order) IsDraft() bool {
 	return o.Status == StatusDraft
 }
 
+// IsApproved 表示"已审核、等待入库"。
+func (o Order) IsApproved() bool {
+	return o.Status == StatusApproved
+}
+
+// IsCompleted 表示"已入库完成"。
+func (o Order) IsCompleted() bool {
+	return o.Status == StatusCompleted
+}
+
+// ReceiptInfo 是挂在订单详情页上的入库单摘要（没有入库时为零值 + Found=false）。
+type ReceiptInfo struct {
+	Found     bool
+	ID        int64
+	ReceiptNo string
+	CreatedAt time.Time
+}
+
 // Item 是订单明细行。
 //
 // 注意 Quantity/UnitPrice/Amount 都是 string：

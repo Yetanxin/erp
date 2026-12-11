@@ -15,10 +15,20 @@ var (
 	ErrNotFound            = errors.New("单据不存在")
 	ErrSupplierUnavailable = errors.New("供应商不存在或已停用")
 	ErrProductUnavailable  = errors.New("商品不存在或已停用")
+	// ErrNotDraft / ErrNotApproved 是"状态机不允许该操作"。
+	// 状态机校验必须放在后端：前端按钮可以隐藏，但直接构造请求依然能触发。
+	ErrNotDraft    = errors.New("当前状态不允许审核")
+	ErrNotApproved = errors.New("当前状态不允许入库")
 )
 
-// docTypePurchaseOrder 对应 doc_no_seq.doc_type。
-const docTypePurchaseOrder = "PO"
+// doc_no_seq.doc_type 取值。
+const (
+	docTypePurchaseOrder   = "PO"
+	docTypePurchaseReceipt = "PR"
+)
+
+// defaultWarehouseID 是 V1.0 固定的默认仓库（见 0004 迁移里的 warehouses 记录）。
+const defaultWarehouseID = 1
 
 // Repo 负责采购单据的读写与事务。
 type Repo struct {
@@ -74,26 +84,10 @@ func (r *Repo) Create(ctx context.Context, p CreateParams) (int64, string, error
 	}
 
 	// ---- 2) 分配单号 ----
-	// 这一句是"每天一行计数器"的核心：
-	//   当天第一次调用 → 插入 (doc_type, biz_date, 1)；
-	//   之后的调用    → UPDATE seq = seq + 1。
-	// UPDATE 会对该行加排他锁，直到事务提交才释放，
-	// 所以并发的第二个请求会在这里等待，拿到的一定是递增且不重复的序号。
-	bizDate := time.Now().Format("2006-01-02")
-	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO doc_no_seq (doc_type, biz_date, seq) VALUES (?, ?, 1)
-		ON DUPLICATE KEY UPDATE seq = seq + 1`, docTypePurchaseOrder, bizDate); err != nil {
-		return 0, "", fmt.Errorf("分配单据序号: %w", err)
+	orderNo, err := nextDocNo(ctx, tx, docTypePurchaseOrder)
+	if err != nil {
+		return 0, "", err
 	}
-
-	var seq int64
-	if err := tx.QueryRowContext(ctx, `
-		SELECT seq FROM doc_no_seq WHERE doc_type = ? AND biz_date = ?`,
-		docTypePurchaseOrder, bizDate).Scan(&seq); err != nil {
-		return 0, "", fmt.Errorf("读取单据序号: %w", err)
-	}
-
-	orderNo := fmt.Sprintf("PO%s-%04d", strings.ReplaceAll(bizDate, "-", ""), seq)
 
 	// ---- 3) 写表头 ----
 	// status 走默认值 0（草稿），total_amount 先留 0，等明细写完再汇总，
@@ -104,6 +98,7 @@ func (r *Repo) Create(ctx context.Context, p CreateParams) (int64, string, error
 	if err != nil {
 		return 0, "", fmt.Errorf("写入采购订单: %w", err)
 	}
+
 	orderID, err := res.LastInsertId()
 	if err != nil {
 		return 0, "", fmt.Errorf("获取采购订单 ID: %w", err)
@@ -278,4 +273,256 @@ func (r *Repo) EnabledSuppliers(ctx context.Context, limit int) ([]SupplierOptio
 		return nil, fmt.Errorf("遍历可选供应商: %w", err)
 	}
 	return items, nil
+}
+
+// nextDocNo 在事务内分配单号，格式：<前缀><yyyyMMdd>-<4 位当日序号>。
+//
+// 这里是全项目唯一的"取号"实现，采购订单（PO）和采购入库单（PR）共用，
+// 以后销售订单（SO）也直接调用即可。
+//
+// 串行化原理见调用处注释：UPDATE 持有行锁直到事务提交，
+// 并发的第二个请求会在这一句上等待，因此不会拿到相同序号。
+func nextDocNo(ctx context.Context, tx *sql.Tx, docType string) (string, error) {
+	bizDate := time.Now().Format("2006-01-02")
+
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO doc_no_seq (doc_type, biz_date, seq) VALUES (?, ?, 1)
+		ON DUPLICATE KEY UPDATE seq = seq + 1`, docType, bizDate); err != nil {
+		return "", fmt.Errorf("分配单据序号: %w", err)
+	}
+
+	var seq int64
+	if err := tx.QueryRowContext(ctx, `
+		SELECT seq FROM doc_no_seq WHERE doc_type = ? AND biz_date = ?`,
+		docType, bizDate).Scan(&seq); err != nil {
+		return "", fmt.Errorf("读取单据序号: %w", err)
+	}
+
+	return fmt.Sprintf("%s%s-%04d", docType, strings.ReplaceAll(bizDate, "-", ""), seq), nil
+}
+
+// Approve 把采购订单从"草稿"改为"已审核"。
+//
+// 审核前额外确认"供应商与商品仍然是启用状态"：
+// 单据可能是几天前建的，期间供应商被停用了；此时放行审核，
+// 到入库环节才失败，用户会以为是系统坏了。提前拦住，提示更准确。
+func (r *Repo) Approve(ctx context.Context, id int64) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("开启事务: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	// FOR UPDATE 锁住这一行：两个人同时点"审核"时，
+	// 后一个会等前一个提交，读到的最新状态是"已审核"，于是得到 ErrNotDraft，
+	// 而不是两边都以为自己是第一个。
+	var status int
+	var supplierID int64
+	err = tx.QueryRowContext(ctx, `
+		SELECT status, supplier_id FROM purchase_orders WHERE id = ? FOR UPDATE`, id).
+		Scan(&status, &supplierID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("查询采购订单: %w", err)
+	}
+	if status != StatusDraft {
+		return ErrNotDraft
+	}
+
+	var supplierStatus int
+	if err := tx.QueryRowContext(ctx, `SELECT status FROM suppliers WHERE id = ?`, supplierID).
+		Scan(&supplierStatus); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrSupplierUnavailable
+		}
+		return fmt.Errorf("查询供应商: %w", err)
+	}
+	if supplierStatus != 1 {
+		return ErrSupplierUnavailable
+	}
+
+	// 一条 SQL 判断"是否存在已停用的商品"，比逐行查询少很多往返。
+	var blocked int
+	if err := tx.QueryRowContext(ctx, `
+		SELECT COUNT(*)
+		FROM purchase_order_items i
+		JOIN products p ON p.id = i.product_id
+		WHERE i.order_id = ? AND p.status <> 1`, id).Scan(&blocked); err != nil {
+		return fmt.Errorf("校验商品状态: %w", err)
+	}
+	if blocked > 0 {
+		return ErrProductUnavailable
+	}
+
+	if _, err := tx.ExecContext(ctx, `UPDATE purchase_orders SET status = ? WHERE id = ?`,
+		StatusApproved, id); err != nil {
+		return fmt.Errorf("更新采购订单状态: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("提交事务: %w", err)
+	}
+	return nil
+}
+
+// Receive 确认入库，返回入库单号。
+//
+// 一个事务内完成 5 件事：
+//  1. 校验订单状态为"已审核"；
+//  2. 生成入库单（单号 + 表头 + 明细）；
+//  3. 增加库存余额（有则累加、无则插入）；
+//  4. 写库存流水（带变动后余额快照）；
+//  5. 订单状态改为"已完成"。
+//
+// 任何一步失败都必须整体回滚：绝不能出现"库存加了但订单还是已审核"的半成品。
+func (r *Repo) Receive(ctx context.Context, id int64) (string, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return "", fmt.Errorf("开启事务: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var status int
+	var supplierID int64
+	var orderNo, totalAmount string
+	err = tx.QueryRowContext(ctx, `
+		SELECT status, supplier_id, order_no, total_amount
+		FROM purchase_orders WHERE id = ? FOR UPDATE`, id).
+		Scan(&status, &supplierID, &orderNo, &totalAmount)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", fmt.Errorf("查询采购订单: %w", err)
+	}
+	if status != StatusApproved {
+		// 注意：这里不校验商品是否启用。
+		// 货已经到仓库了，商品主数据被停用并不改变"货已经到了"这个事实；
+		// 此时拒绝入库只会造成账实不符，正确做法是先入库、再停用商品。
+		return "", ErrNotApproved
+	}
+
+	// 读出订单明细（快照列直接沿用，保证入库单与原单内容一致）。
+	type orderLine struct {
+		LineNo   int
+		ProductID int64
+		SKU       string
+		Name      string
+		Unit      string
+		Quantity  string
+		UnitPrice string
+		Amount    string
+	}
+
+	rows, err := tx.QueryContext(ctx, `
+		SELECT line_no, product_id, product_sku, product_name, unit, quantity, unit_price, amount
+		FROM purchase_order_items WHERE order_id = ? ORDER BY line_no`, id)
+	if err != nil {
+		return "", fmt.Errorf("查询订单明细: %w", err)
+	}
+	lines := make([]orderLine, 0, 8)
+	for rows.Next() {
+		var l orderLine
+		if err := rows.Scan(&l.LineNo, &l.ProductID, &l.SKU, &l.Name, &l.Unit,
+			&l.Quantity, &l.UnitPrice, &l.Amount); err != nil {
+			rows.Close()
+			return "", fmt.Errorf("读取订单明细: %w", err)
+		}
+		lines = append(lines, l)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return "", fmt.Errorf("遍历订单明细: %w", err)
+	}
+	rows.Close()
+
+	if len(lines) == 0 {
+		return "", fmt.Errorf("订单 %s 没有明细，无法入库", orderNo)
+	}
+
+	receiptNo, err := nextDocNo(ctx, tx, docTypePurchaseReceipt)
+	if err != nil {
+		return "", err
+	}
+
+	res, err := tx.ExecContext(ctx, `
+		INSERT INTO purchase_receipts
+			(receipt_no, order_id, supplier_id, warehouse_id, status, total_amount, created_by)
+		VALUES (?, ?, ?, ?, 1, ?, 'system')`,
+		receiptNo, id, supplierID, defaultWarehouseID, totalAmount)
+	if err != nil {
+		return "", fmt.Errorf("写入入库单: %w", err)
+	}
+	receiptID, err := res.LastInsertId()
+	if err != nil {
+		return "", fmt.Errorf("获取入库单 ID: %w", err)
+	}
+
+	for i, l := range lines {
+		// 4.1 入库单明细
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO purchase_receipt_items
+				(receipt_id, line_no, product_id, product_sku, product_name, unit, quantity, unit_price, amount)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			receiptID, i+1, l.ProductID, l.SKU, l.Name, l.Unit, l.Quantity, l.UnitPrice, l.Amount); err != nil {
+			return "", fmt.Errorf("写入入库单明细: %w", err)
+		}
+
+		// 4.2 库存余额 upsert
+		// ON DUPLICATE KEY UPDATE 命中唯一键 (warehouse_id, product_id)：
+		// 该商品首次入库时插一行，之后每次入库都在原数量上累加，一句 SQL 搞定。
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO inventory_balances (warehouse_id, product_id, quantity)
+			VALUES (?, ?, ?)
+			ON DUPLICATE KEY UPDATE quantity = quantity + VALUES(quantity)`,
+			defaultWarehouseID, l.ProductID, l.Quantity); err != nil {
+			return "", fmt.Errorf("更新库存余额: %w", err)
+		}
+
+		// 4.3 读回变动后的余额，作为流水的快照。
+		// 同一个事务内可以读到自己刚才的修改，不需要额外加锁。
+		var balance string
+		if err := tx.QueryRowContext(ctx, `
+			SELECT quantity FROM inventory_balances WHERE warehouse_id = ? AND product_id = ?`,
+			defaultWarehouseID, l.ProductID).Scan(&balance); err != nil {
+			return "", fmt.Errorf("读取库存余额: %w", err)
+		}
+
+		// 4.4 库存流水（入库为正）
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO inventory_movements
+				(warehouse_id, product_id, biz_type, biz_id, biz_no, quantity_delta, balance_after)
+			VALUES (?, ?, 'PURCHASE_IN', ?, ?, ?, ?)`,
+			defaultWarehouseID, l.ProductID, receiptID, receiptNo, l.Quantity, balance); err != nil {
+			return "", fmt.Errorf("写入库存流水: %w", err)
+		}
+	}
+
+	// 5) 订单完结
+	if _, err := tx.ExecContext(ctx, `UPDATE purchase_orders SET status = ? WHERE id = ?`,
+		StatusCompleted, id); err != nil {
+		return "", fmt.Errorf("更新采购订单状态: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return "", fmt.Errorf("提交事务: %w", err)
+	}
+	return receiptNo, nil
+}
+
+// ReceiptByOrder 查询某张订单对应的入库单（没有则 Found=false）。
+func (r *Repo) ReceiptByOrder(ctx context.Context, orderID int64) (ReceiptInfo, error) {
+	var info ReceiptInfo
+	err := r.db.QueryRowContext(ctx, `
+		SELECT id, receipt_no, created_at FROM purchase_receipts WHERE order_id = ?`, orderID).
+		Scan(&info.ID, &info.ReceiptNo, &info.CreatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ReceiptInfo{}, nil
+	}
+	if err != nil {
+		return ReceiptInfo{}, fmt.Errorf("查询入库单: %w", err)
+	}
+	info.Found = true
+	return info, nil
 }

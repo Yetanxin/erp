@@ -7,7 +7,7 @@
 
 ## 当前进度
 
-第 6 步：商品（列表/新增）+ 供应商（列表/新增）+ 采购订单（列表/新建草稿/详情）。下一步做审核与入库。
+第 7 步：商品 + 供应商 + 采购订单（新建/审核/入库）。入库已打通库存余额与库存流水。下一步做应付账款。
 
 已实现路由：
 
@@ -24,6 +24,8 @@
 | `GET /purchase-orders/new` | 新建采购订单（固定 5 行明细） |
 | `POST /purchase-orders` | 建单，成功 303 跳转详情 |
 | `GET /purchase-orders/{id}` | 采购订单详情 |
+| `POST /purchase-orders/{id}/approve` | 审核（草稿 → 已审核） |
+| `POST /purchase-orders/{id}/receive` | 确认入库（已审核 → 已完成，同时写库存） |
 | `GET /` | 302 跳转到 `/products` |
 | `GET /static/` | 静态资源（CSS） |
 
@@ -81,6 +83,7 @@ FLUSH PRIVILEGES;
 - `0001_init.sql` —— 建 `products` 表
 - `0002_create_suppliers.sql` —— 建 `suppliers` 表
 - `0003_create_purchase_orders.sql` —— 建 `doc_no_seq`、`purchase_orders`、`purchase_order_items`
+- `0004_create_receipts_and_inventory.sql` —— 建 `warehouses`（含默认仓库）、`inventory_balances`、`inventory_movements`、`purchase_receipts`、`purchase_receipt_items`
 
 执行方式（PowerShell）：
 

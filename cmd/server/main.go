@@ -92,6 +92,9 @@ func main() {
 	mux.HandleFunc("GET /purchase-orders/new", purchaseHandler.NewForm)
 	mux.HandleFunc("POST /purchase-orders", purchaseHandler.Create)
 	mux.HandleFunc("GET /purchase-orders/{id}", purchaseHandler.Detail)
+	// 状态变更用 POST：GET 应该只读，否则浏览器预取/误点都会改数据。
+	mux.HandleFunc("POST /purchase-orders/{id}/approve", purchaseHandler.Approve)
+	mux.HandleFunc("POST /purchase-orders/{id}/receive", purchaseHandler.Receive)
 
 	// "{$}" 表示"只匹配根路径 /"，不会像旧写法 "/" 那样兜住所有未匹配路径。
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
