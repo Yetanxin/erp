@@ -7,14 +7,23 @@
 
 ## 当前进度
 
-第 9 步：商品 + 供应商 + 采购（新建/审核/入库）+ 库存查询 + 应付账款（自动生成与列表）。
-下一步：登录与权限，然后做付款与核销，形成「采购到付款」闭环（V0.5）。
+第 10 步：商品 + 供应商 + 采购（新建/审核/入库）+ 库存查询 + 应付账款 + **登录与会话**。
+下一步：付款与核销，形成「采购到付款」闭环（V0.5）。
+
+## 登录
+
+演示账号：`admin` / `admin123`（见 `seeds/admin_user.sql`；正式部署必须修改）。
+
+除健康检查、登录页、静态资源外，所有页面与接口都要求登录；未登录访问会被 303 送到 `/login`。
 
 已实现路由：
 
 | 路由 | 说明 |
 |---|---|
-| `GET /healthz` | 健康检查（含数据库探活，异常返回 503） |
+| `GET /healthz` | 健康检查（含数据库探活，异常返回 503；无需登录） |
+| `GET /login` | 登录页（无需登录） |
+| `POST /login` | 提交登录（成功 303 + 下发会话 Cookie；失败 401） |
+| `POST /logout` | 退出登录（删除服务端会话） |
 | `GET /products` | 商品列表页 |
 | `GET /products/new` | 新增商品表单 |
 | `POST /products` | 提交新增（成功 303 跳转列表；校验失败 400；编码重复 409） |
@@ -34,7 +43,7 @@
 
 ## 环境要求
 
-- Go 1.25+（`go.mod` 声明 `go 1.25.0`；本机装的是 1.24.1，靠 `GOTOOLCHAIN=auto` 自动下载 1.26.11 工具链）
+- Go 1.26+（`go.mod` 声明 `go 1.26.0`，由 `golang.org/x/crypto` 的要求决定；本机装 1.24.1，靠 `GOTOOLCHAIN=auto` 自动下载工具链）
 - MySQL 5.7+（本机：Windows 服务 `MySQL57`，127.0.0.1:3306，5.7.43）
 
 ## 依赖
@@ -42,6 +51,7 @@
 | 依赖 | 用途 | 为什么必须引入 |
 |---|---|---|
 | `github.com/go-sql-driver/mysql` | MySQL 驱动 | 标准库不含任何数据库驱动，只能引第三方 |
+| `golang.org/x/crypto` | bcrypt 密码哈希 | 标准库没有 bcrypt；自己实现慢哈希容易出错（成本参数、盐、恒定时间比较） |
 
 除此之外暂无其他第三方依赖。
 
@@ -88,6 +98,7 @@ FLUSH PRIVILEGES;
 - `0003_create_purchase_orders.sql` —— 建 `doc_no_seq`、`purchase_orders`、`purchase_order_items`
 - `0004_create_receipts_and_inventory.sql` —— 建 `warehouses`（含默认仓库）、`inventory_balances`、`inventory_movements`、`purchase_receipts`、`purchase_receipt_items`
 - `0005_create_accounts_payable.sql` —— 建 `accounts_payable`（采购入库时自动生成）
+- `0006_create_users_and_sessions.sql` —— 建 `users`、`sessions`（服务端会话）
 
 执行方式（PowerShell）：
 
@@ -118,7 +129,7 @@ $OutputEncoding = New-Object System.Text.UTF8Encoding $false
 Get-Content -Raw -Encoding UTF8 'seeds\demo_products.sql' | mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp
 ```
 
-可用脚本：`seeds/demo_products.sql`（5 条商品）、`seeds/demo_suppliers.sql`（3 条供应商）。
+可用脚本：`seeds/admin_user.sql`（管理员账号）、`seeds/demo_products.sql`（5 条商品）、`seeds/demo_suppliers.sql`（3 条供应商）。
 两者都可重复执行（靠唯一索引 + `ON DUPLICATE KEY UPDATE` 保证幂等）。
 
 ## 运行
@@ -162,6 +173,8 @@ internal/supplier/  供应商业务域，结构与 product 一致
 internal/purchase/  采购订单（含事务建单、单号生成、明细快照、入库写库存）
 internal/inventory/ 库存查询（余额 + 流水，只读，无 service 层）
 internal/finance/   财务域（当前只有应付列表；付款与核销待加入）
+internal/auth/      认证：bcrypt 校验、服务端会话、登录中间件
+internal/web/       公共 HTTP 层（模板、静态资源、当前用户 context）
 internal/form/      表单字段错误的通用载体（多模块共用）
 internal/decimal/   十进制字符串格式校验（与数据库 DECIMAL 定义同步）
 internal/<模块>/    后续模块同此结构（purchase、inventory、finance …）

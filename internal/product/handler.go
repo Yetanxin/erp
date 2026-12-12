@@ -26,8 +26,11 @@ func NewHandler(service *Service, renderer *web.Renderer) *Handler {
 }
 
 // listPage 是列表模板的数据载体。
+//
+// 嵌入 web.Base：它提供 Title 与 User（当前登录用户），
+// 模板里仍可直接写 {{.Title}} / {{.User}}，因为 Go 的字段提升会让它们像本结构体的字段一样可访问。
 type listPage struct {
-	Title    string
+	web.Base
 	Products []Product
 }
 
@@ -36,7 +39,7 @@ type listPage struct {
 // In 保存"用户刚提交的原始值"（未清洗），这样校验失败重新渲染时，
 // 用户不需要把已经填好的内容再输一遍。
 type formPage struct {
-	Title  string
+	web.Base
 	In     CreateInput
 	Errors *form.FieldError
 }
@@ -52,7 +55,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.renderer.Render(w, "product_list.html", listPage{
-		Title:    "商品列表",
+		Base:     web.Base{Title: "商品列表", User: web.UserFromContext(r.Context())},
 		Products: products,
 	}); err != nil {
 		log.Printf("product: 渲染商品列表页失败: %v", err)
@@ -61,7 +64,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 
 // NewForm 处理 GET /products/new，输出空表单。
 func (h *Handler) NewForm(w http.ResponseWriter, r *http.Request) {
-	h.renderForm(w, http.StatusOK, formPage{Title: "新增商品"})
+	h.renderForm(w, r, http.StatusOK, formPage{Base: web.Base{Title: "新增商品", User: web.UserFromContext(r.Context())}})
 }
 
 // Create 处理 POST /products。
@@ -107,14 +110,22 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.As(err, &fieldErr):
 		// 校验失败：重新渲染表单并标红，HTTP 400。
-		h.renderForm(w, http.StatusBadRequest, formPage{Title: "新增商品", In: in, Errors: fieldErr})
+		h.renderForm(w, r, http.StatusBadRequest, formPage{
+			Base:   web.Base{Title: "新增商品", User: web.UserFromContext(r.Context())},
+			In:     in,
+			Errors: fieldErr,
+		})
 
 	case errors.Is(err, ErrSKUExists):
 		// 编码重复：这是"和已有数据冲突"，语义上更接近 409 Conflict。
 		// 提示挂在 sku 字段上，用户体验上和校验错误一致。
 		dupErr := form.New()
 		dupErr.Add("sku", "该商品编码已存在，请换一个")
-		h.renderForm(w, http.StatusConflict, formPage{Title: "新增商品", In: in, Errors: dupErr})
+		h.renderForm(w, r, http.StatusConflict, formPage{
+			Base:   web.Base{Title: "新增商品", User: web.UserFromContext(r.Context())},
+			In:     in,
+			Errors: dupErr,
+		})
 
 	default:
 		log.Printf("product: 新增商品失败: %v", err)
@@ -123,7 +134,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 }
 
 // renderForm 统一处理"渲染表单页"这件事，避免在多个分支里重复设置响应头。
-func (h *Handler) renderForm(w http.ResponseWriter, status int, data formPage) {
+func (h *Handler) renderForm(w http.ResponseWriter, r *http.Request, status int, data formPage) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	if err := h.renderer.Render(w, "product_new.html", data); err != nil {

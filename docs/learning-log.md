@@ -420,6 +420,53 @@
 
 ---
 
-## 条目 11 · （待追加）
+## 条目 11 · 登录与会话（服务端会话 + bcrypt）
 
-下一个任务完成后在这里追加，格式照抄条目 10：L1 / L2 / L3 / 自测题。
+**改动**：`migrations/0006_create_users_and_sessions.sql`、`seeds/admin_user.sql`、`internal/auth/{model,repo,service,middleware,handler}.go`、`internal/web/context.go`、`login.html`、`layout.html`、各模块 handler（嵌入 `web.Base`）、`main.go`（公开/受保护路由分组）、`purchase`（`created_by` 接真实用户）
+
+**L1 必须能讲**
+
+1. **为什么用服务端会话而不是签名 Cookie**：会话表能"立即踢人"（用户停用/改密后删行即生效）；签名 Cookie 只能等自然过期。代价是每请求多一次主键查询。
+2. **密码存储**：bcrypt 是**故意慢**的哈希，自带随机盐，`CompareHashAndPassword` 内部做恒定时间比较。绝不能存明文，也不该用 MD5/SHA256（速度太快，GPU 可暴力破解）。
+3. **登录失败不区分"用户不存在"和"密码错误"**：分开提示等于送给攻击者一个用户名枚举接口。
+4. **身份只能来自服务端会话**：`web.UserFromContext` 里的用户是中间件从 `sessions` 表查出来的，绝不接受表单/URL 里的 user_id。`created_by` 也从会话取（实测：登录后建单 `created_by=admin`，之前是 `system`）。
+5. **Cookie 三属性**：`HttpOnly`（JS 读不到，降低 XSS 窃取风险）、`SameSite=Lax`（跨站请求不带 Cookie，缓解 CSRF）、`Secure`（HTTPS 才下发；本地 http 关闭）。
+6. **未登录 → 303 跳登录页；权限不足 → 403**（权限是下一步）。两者语义不同，混用会造成"没权限也跳登录页"的困惑。
+
+**L2 能改**
+
+- `web.Base` 被所有 page 结构体**嵌入**：模板里 `{{.Title}}`、`{{.User}}` 照旧可用（Go 字段提升），不需要改任何模板表达式。
+- 会话校验放在 SQL 里一次判完：`token 存在 + expires_at > NOW() + users.status = 1`。过期时间用数据库 `NOW()`，不信任客户端时间。
+- 登录时顺手 `DELETE FROM sessions WHERE expires_at <= NOW()`，防止表无限增长（失败不影响登录）。
+- 受保护路由集中用 `protected(...)` 包裹注册，新增路由时"是否需要登录"一目了然。
+- 登出用 POST（GET 会被 `<img src="/logout">` 之类的跨站请求利用）。
+- 看过期/失效 Cookie 时顺手清掉浏览器里的死 Cookie，否则用户会被反复踢回登录页。
+
+**L3 知道有**
+
+- `go.mod` 现在是 `go 1.26.0`（`golang.org/x/crypto` 的要求），靠 `GOTOOLCHAIN=auto` 自动下载工具链。
+- 演示账号 `admin/admin123` 写在 `seeds/admin_user.sql`，哈希由 bcrypt 生成，正式部署必须改。
+- 会话固定有效期 12 小时，不做"滑动续期"（活跃时自动延长）——需要的话在中间件里更新 `expires_at`。
+
+**自测题**
+
+1. 用签名 Cookie（JWT 风格）存 user_id，用户被停用后会发生什么？服务端会话怎么解决？
+2. 为什么不能用 SHA256 存密码？bcrypt 的"慢"具体防的是什么攻击？
+3. 登录失败时如果提示"该用户不存在"，攻击者能获得什么信息？
+4. `HttpOnly` 和 `SameSite` 分别防什么？为什么不能把会话放 localStorage？
+5. 未登录访问 `/products` 返回 303，而已登录但没有权限时应返回什么？为什么不能都返回 303？
+6. 如果 `created_by` 从表单字段取，会发生什么？怎么伪造？
+
+---
+
+## 踩坑记录（续 3）
+
+| 现象 | 真正原因 | 结论 |
+|---|---|---|
+| PowerShell 用 `Invoke-WebRequest` 读 401 响应体得到空字符串，但 curl 能拿到 1231 字节 | .NET 对 401 响应会尝试走认证流程，异常对象上的响应流已被消费 | 测试 401/403 这类响应体时用 `curl.exe` 复核，别只信 PowerShell 的结果 |
+
+---
+
+## 条目 12 · （待追加）
+
+下一个任务完成后在这里追加，格式照抄条目 11：L1 / L2 / L3 / 自测题。

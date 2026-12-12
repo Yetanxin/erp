@@ -24,12 +24,12 @@ func NewHandler(service *Service, renderer *web.Renderer) *Handler {
 }
 
 type listPage struct {
-	Title  string
+	web.Base
 	Orders []Order
 }
 
 type detailPage struct {
-	Title   string
+	web.Base
 	Order   Order
 	Items   []Item
 	Receipt ReceiptInfo
@@ -46,7 +46,7 @@ type formRow struct {
 }
 
 type formPage struct {
-	Title      string
+	web.Base
 	Suppliers  []SupplierOption
 	Products   []ProductOption
 	SupplierID string
@@ -73,7 +73,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.renderer.Render(w, "purchase_order_list.html", listPage{
-		Title:  "采购订单",
+		Base:   web.Base{Title: "采购订单", User: web.UserFromContext(r.Context())},
 		Orders: orders,
 	}); err != nil {
 		log.Printf("purchase: 渲染采购订单列表失败: %v", err)
@@ -88,8 +88,8 @@ func (h *Handler) NewForm(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "服务暂时不可用，请稍后重试", http.StatusInternalServerError)
 		return
 	}
-	h.renderForm(w, http.StatusOK, formPage{
-		Title:     "新建采购订单",
+	h.renderForm(w, r, http.StatusOK, formPage{
+		Base:      web.Base{Title: "新建采购订单", User: web.UserFromContext(r.Context())},
 		Suppliers: suppliers,
 		Products:  products,
 		Rows:      emptyRows(),
@@ -128,7 +128,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		Lines:      lines,
 	}
 
-	id, orderNo, err := h.service.Create(r.Context(), in)
+	id, orderNo, err := h.service.Create(r.Context(), in, currentUsername(r))
 	if err == nil {
 		log.Printf("purchase: 新建采购订单成功 id=%d no=%s", id, orderNo)
 		// PRG：跳转到详情页，刷新不会重复建单。
@@ -208,7 +208,7 @@ func (h *Handler) Receive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	receiptNo, err := h.service.Receive(r.Context(), id)
+	receiptNo, err := h.service.Receive(r.Context(), id, currentUsername(r))
 	if err != nil {
 		switch {
 		case errors.Is(err, ErrNotFound):
@@ -256,7 +256,7 @@ func (h *Handler) renderDetail(w http.ResponseWriter, r *http.Request, id int64,
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	if err := h.renderer.Render(w, "purchase_order_detail.html", detailPage{
-		Title:   "采购订单 " + order.OrderNo,
+		Base:    web.Base{Title: "采购订单 " + order.OrderNo, User: web.UserFromContext(r.Context())},
 		Order:   order,
 		Items:   items,
 		Receipt: receipt,
@@ -264,6 +264,16 @@ func (h *Handler) renderDetail(w http.ResponseWriter, r *http.Request, id int64,
 	}); err != nil {
 		log.Printf("purchase: 渲染采购订单详情失败: %v", err)
 	}
+}
+
+// currentUsername 取当前登录用户名，用于写入单据的 created_by。
+// 没有用户时退回 "system"：正常流程下中间件已经保证有用户，
+// 这个兜底是为了让直接调用 handler 的测试代码不至于崩溃。
+func currentUsername(r *http.Request) string {
+	if u := web.UserFromContext(r.Context()); u != nil && u.Username != "" {
+		return u.Username
+	}
+	return "system"
 }
 
 // orderIDFromPath 解析路径参数 {id}，非法值一律当作 404。
@@ -284,8 +294,8 @@ func (h *Handler) renderWithError(w http.ResponseWriter, r *http.Request, status
 		http.Error(w, "服务暂时不可用，请稍后重试", http.StatusInternalServerError)
 		return
 	}
-	h.renderForm(w, status, formPage{
-		Title:      "新建采购订单",
+	h.renderForm(w, r, status, formPage{
+		Base:       web.Base{Title: "新建采购订单", User: web.UserFromContext(r.Context())},
 		Suppliers:  suppliers,
 		Products:   products,
 		SupplierID: in.SupplierID,
@@ -295,7 +305,7 @@ func (h *Handler) renderWithError(w http.ResponseWriter, r *http.Request, status
 	})
 }
 
-func (h *Handler) renderForm(w http.ResponseWriter, status int, data formPage) {
+func (h *Handler) renderForm(w http.ResponseWriter, r *http.Request, status int, data formPage) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	if err := h.renderer.Render(w, "purchase_order_new.html", data); err != nil {

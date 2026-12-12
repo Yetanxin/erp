@@ -1,0 +1,27 @@
+{{define "content"}}
+<div class="login-wrap">
+  <h1>登录</h1>
+
+  {{if .Error}}
+  <div class="alert alert-err">{{.Error}}</div>
+  {{end}}
+
+  <form class="form login-form" method="post" action="/login" novalidate>
+    <div class="field">
+      <label for="username">用户名</label>
+      <input id="username" name="username" value="{{.Username}}" autocomplete="username" autofocus>
+    </div>
+
+    <div class="field">
+      <label for="password">密码</label>
+      <input id="password" name="password" type="password" autocomplete="current-password">
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">登录</button>
+    </div>
+
+    <p class="hint">演示账号：admin / admin123（正式部署请立即修改）</p>
+  </form>
+</div>
+{{end}}

@@ -55,6 +55,7 @@ type CreateLine struct {
 type CreateParams struct {
 	SupplierID int64
 	Remark     string
+	CreatedBy  string // 当前登录用户名，来自会话而非表单
 	Lines      []CreateLine
 }
 
@@ -96,9 +97,13 @@ func (r *Repo) Create(ctx context.Context, p CreateParams) (int64, string, error
 	// ---- 3) 写表头 ----
 	// status 走默认值 0（草稿），total_amount 先留 0，等明细写完再汇总，
 	// 避免"先算合计再写明细"时两边不一致。
+	createdBy := p.CreatedBy
+	if createdBy == "" {
+		createdBy = "system"
+	}
 	res, err := tx.ExecContext(ctx, `
 		INSERT INTO purchase_orders (order_no, supplier_id, status, remark, created_by)
-		VALUES (?, ?, ?, ?, 'system')`, orderNo, p.SupplierID, StatusDraft, p.Remark)
+		VALUES (?, ?, ?, ?, ?)`, orderNo, p.SupplierID, StatusDraft, p.Remark, createdBy)
 	if err != nil {
 		return 0, "", fmt.Errorf("写入采购订单: %w", err)
 	}
@@ -156,7 +161,7 @@ func (r *Repo) Create(ctx context.Context, p CreateParams) (int64, string, error
 }
 
 const listSQL = `
-SELECT o.id, o.order_no, o.supplier_id, s.name, o.status, o.total_amount, o.remark, o.created_at
+SELECT o.id, o.order_no, o.supplier_id, s.name, o.status, o.total_amount, o.remark, o.created_by, o.created_at
 FROM purchase_orders o
 JOIN suppliers s ON s.id = o.supplier_id
 ORDER BY o.id DESC
@@ -174,7 +179,7 @@ func (r *Repo) List(ctx context.Context, limit int) ([]Order, error) {
 	for rows.Next() {
 		var o Order
 		if err := rows.Scan(&o.ID, &o.OrderNo, &o.SupplierID, &o.SupplierName,
-			&o.Status, &o.TotalAmount, &o.Remark, &o.CreatedAt); err != nil {
+			&o.Status, &o.TotalAmount, &o.Remark, &o.CreatedBy, &o.CreatedAt); err != nil {
 			return nil, fmt.Errorf("读取采购订单行: %w", err)
 		}
 		orders = append(orders, o)
@@ -189,12 +194,12 @@ func (r *Repo) List(ctx context.Context, limit int) ([]Order, error) {
 func (r *Repo) Get(ctx context.Context, id int64) (Order, error) {
 	var o Order
 	err := r.db.QueryRowContext(ctx, `
-		SELECT o.id, o.order_no, o.supplier_id, s.name, o.status, o.total_amount, o.remark, o.created_at
+		SELECT o.id, o.order_no, o.supplier_id, s.name, o.status, o.total_amount, o.remark, o.created_by, o.created_at
 		FROM purchase_orders o
 		JOIN suppliers s ON s.id = o.supplier_id
 		WHERE o.id = ?`, id).
 		Scan(&o.ID, &o.OrderNo, &o.SupplierID, &o.SupplierName,
-			&o.Status, &o.TotalAmount, &o.Remark, &o.CreatedAt)
+			&o.Status, &o.TotalAmount, &o.Remark, &o.CreatedBy, &o.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Order{}, ErrNotFound
 	}
@@ -380,12 +385,16 @@ func (r *Repo) Approve(ctx context.Context, id int64) error {
 //  5. 订单状态改为"已完成"。
 //
 // 任何一步失败都必须整体回滚：绝不能出现"库存加了但订单还是已审核"的半成品。
-func (r *Repo) Receive(ctx context.Context, id int64) (string, error) {
+func (r *Repo) Receive(ctx context.Context, id int64, createdBy string) (string, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return "", fmt.Errorf("开启事务: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+
+	if createdBy == "" {
+		createdBy = "system"
+	}
 
 	var status int
 	var supplierID int64
@@ -453,8 +462,8 @@ func (r *Repo) Receive(ctx context.Context, id int64) (string, error) {
 	res, err := tx.ExecContext(ctx, `
 		INSERT INTO purchase_receipts
 			(receipt_no, order_id, supplier_id, warehouse_id, status, total_amount, created_by)
-		VALUES (?, ?, ?, ?, 1, ?, 'system')`,
-		receiptNo, id, supplierID, defaultWarehouseID, totalAmount)
+		VALUES (?, ?, ?, ?, 1, ?, ?)`,
+		receiptNo, id, supplierID, defaultWarehouseID, totalAmount, createdBy)
 	if err != nil {
 		return "", fmt.Errorf("写入入库单: %w", err)
 	}

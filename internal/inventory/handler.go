@@ -23,7 +23,7 @@ func NewHandler(repo *Repo, renderer *web.Renderer) *Handler {
 }
 
 type pageData struct {
-	Title     string
+	web.Base
 	Balances  []Balance
 	Movements []Movement
 }
@@ -45,7 +45,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.renderer.Render(w, "inventory_list.html", pageData{
-		Title:     "库存查询",
+		Base:      web.Base{Title: "库存查询", User: web.UserFromContext(r.Context())},
 		Balances:  balances,
 		Movements: movements,
 	}); err != nil {

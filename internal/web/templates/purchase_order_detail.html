@@ -33,6 +33,8 @@
     <dd class="num-strong">{{.Order.TotalAmount}}</dd>
     <dt>备注</dt>
     <dd>{{if .Order.Remark}}{{.Order.Remark}}{{else}}<span class="muted">无</span>{{end}}</dd>
+    <dt>创建人</dt>
+    <dd>{{.Order.CreatedBy}}</dd>
     <dt>创建时间</dt>
     <dd class="mono">{{.Order.CreatedAt.Format "2006-01-02 15:04:05"}}</dd>
   </dl>

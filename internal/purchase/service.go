@@ -66,11 +66,15 @@ func (s *Service) FormOptions(ctx context.Context) ([]ProductOption, []SupplierO
 }
 
 // Create 校验输入并建单，返回单据 ID 与单号。
-func (s *Service) Create(ctx context.Context, in CreateInput) (int64, string, error) {
+//
+// createdBy 由 handler 从会话里取（当前登录用户名），不用表单值：
+// 客户端提交的"创建人"不可信。
+func (s *Service) Create(ctx context.Context, in CreateInput, createdBy string) (int64, string, error) {
 	params, err := normalizeCreateInput(in)
 	if err != nil {
 		return 0, "", err
 	}
+	params.CreatedBy = createdBy
 	return s.repo.Create(ctx, params)
 }
 
@@ -169,8 +173,8 @@ func (s *Service) Approve(ctx context.Context, id int64) error {
 }
 
 // Receive 确认入库（已审核 → 已完成），返回入库单号。
-func (s *Service) Receive(ctx context.Context, id int64) (string, error) {
-	return s.repo.Receive(ctx, id)
+func (s *Service) Receive(ctx context.Context, id int64, createdBy string) (string, error) {
+	return s.repo.Receive(ctx, id, createdBy)
 }
 
 // ReceiptByOrder 查询订单对应的入库单，供详情页展示。

@@ -1,0 +1,41 @@
+package web
+
+import "context"
+
+// CurrentUser 是"当前登录用户"在页面层的轻量表示。
+//
+// 为什么不直接用 auth 包的 User 结构体？
+// 因为 web 是底层公共包，如果它 import auth，而 auth 的 handler 又要 import web
+// 渲染模板，就形成了循环依赖。这里定义一个与业务无关的最小结构，
+// 由认证中间件负责填充（转换），web 包对它一无所知。
+type CurrentUser struct {
+	ID          int64
+	Username    string
+	DisplayName string
+}
+
+// userKey 是 context 的私有 key 类型。
+// 用自定义空结构体而不是字符串，可以避免与其他包写入同名 key 冲突。
+type userKey struct{}
+
+// WithUser 把当前用户放入 context，供后续 handler 读取。
+func WithUser(ctx context.Context, u *CurrentUser) context.Context {
+	return context.WithValue(ctx, userKey{}, u)
+}
+
+// UserFromContext 读取当前用户；未登录时返回 nil。
+// handler 里应把它作为一个"可能为 nil"的值使用（未登录时中间件已经拦掉了，
+// 但直接调用 handler 的测试代码可能没有用户）。
+func UserFromContext(ctx context.Context) *CurrentUser {
+	u, _ := ctx.Value(userKey{}).(*CurrentUser)
+	return u
+}
+
+// Base 是所有页面数据结构的公共部分，被各模块的 page 结构体**嵌入**使用。
+//
+// 嵌入（embedding）的好处：模板里依然可以用 {{.Title}}、{{.User}}，
+// 不需要改成 {{.Base.Title}} 那种别扭写法，也不用重写所有模板。
+type Base struct {
+	Title string
+	User  *CurrentUser
+}

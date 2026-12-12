@@ -20,7 +20,7 @@ func NewHandler(repo *Repo, renderer *web.Renderer) *Handler {
 }
 
 type payablesPage struct {
-	Title    string
+	web.Base
 	Payables []Payable
 }
 
@@ -34,7 +34,7 @@ func (h *Handler) ListPayables(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.renderer.Render(w, "payable_list.html", payablesPage{
-		Title:    "应付账款",
+		Base:     web.Base{Title: "应付账款", User: web.UserFromContext(r.Context())},
 		Payables: payables,
 	}); err != nil {
 		log.Printf("finance: 渲染应付账款页失败: %v", err)

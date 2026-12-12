@@ -22,12 +22,12 @@ func NewHandler(service *Service, renderer *web.Renderer) *Handler {
 }
 
 type listPage struct {
-	Title     string
+	web.Base
 	Suppliers []Supplier
 }
 
 type formPage struct {
-	Title  string
+	web.Base
 	In     CreateInput
 	Errors *form.FieldError
 }
@@ -42,7 +42,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.renderer.Render(w, "supplier_list.html", listPage{
-		Title:     "供应商列表",
+		Base:      web.Base{Title: "供应商列表", User: web.UserFromContext(r.Context())},
 		Suppliers: suppliers,
 	}); err != nil {
 		log.Printf("supplier: 渲染供应商列表页失败: %v", err)
@@ -51,7 +51,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 
 // NewForm 处理 GET /suppliers/new。
 func (h *Handler) NewForm(w http.ResponseWriter, r *http.Request) {
-	h.renderForm(w, http.StatusOK, formPage{Title: "新增供应商"})
+	h.renderForm(w, r, http.StatusOK, formPage{Base: web.Base{Title: "新增供应商", User: web.UserFromContext(r.Context())}})
 }
 
 // Create 处理 POST /suppliers，成功走 PRG（303 跳回列表，避免 F5 重复提交）。
@@ -81,12 +81,20 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	var fieldErr *form.FieldError
 	switch {
 	case errors.As(err, &fieldErr):
-		h.renderForm(w, http.StatusBadRequest, formPage{Title: "新增供应商", In: in, Errors: fieldErr})
+		h.renderForm(w, r, http.StatusBadRequest, formPage{
+			Base:   web.Base{Title: "新增供应商", User: web.UserFromContext(r.Context())},
+			In:     in,
+			Errors: fieldErr,
+		})
 
 	case errors.Is(err, ErrCodeExists):
 		dupErr := form.New()
 		dupErr.Add("code", "该供应商编码已存在，请换一个")
-		h.renderForm(w, http.StatusConflict, formPage{Title: "新增供应商", In: in, Errors: dupErr})
+		h.renderForm(w, r, http.StatusConflict, formPage{
+			Base:   web.Base{Title: "新增供应商", User: web.UserFromContext(r.Context())},
+			In:     in,
+			Errors: dupErr,
+		})
 
 	default:
 		log.Printf("supplier: 新增供应商失败: %v", err)
@@ -94,7 +102,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (h *Handler) renderForm(w http.ResponseWriter, status int, data formPage) {
+func (h *Handler) renderForm(w http.ResponseWriter, r *http.Request, status int, data formPage) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	if err := h.renderer.Render(w, "supplier_new.html", data); err != nil {

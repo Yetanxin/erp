@@ -356,3 +356,47 @@ body {
 .num-out {
   color: #a13b30;
 }
+
+.userbox {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.userbox form {
+  margin: 0;
+}
+
+.userbox .muted {
+  color: #cddbf1;
+}
+
+.btn-link {
+  background: none;
+  border: none;
+  color: #cddbf1;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+}
+
+.btn-link:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+
+.login-wrap {
+  max-width: 380px;
+  margin: 48px auto;
+}
+
+.login-wrap h1 {
+  font-size: 1.4rem;
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.login-form {
+  max-width: none;
+}

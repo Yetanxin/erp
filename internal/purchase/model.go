@@ -25,6 +25,7 @@ type Order struct {
 	Status       int
 	TotalAmount  string // DECIMAL 用 string 承接，避免浮点精度损失
 	Remark       string
+	CreatedBy    string // 创建人（登录用户名）
 	CreatedAt    time.Time
 }
 
