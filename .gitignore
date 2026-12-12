@@ -21,6 +21,10 @@ coverage.html
 .env
 *.local.env
 
+# 本地文档与个人笔记（不纳入版本库）
+# 注意：docs/learning-log.md 也因此不再提交，它只存在于本机，不影响使用
+docs/
+
 # 系统
 .DS_Store
 Thumbs.db
