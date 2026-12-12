@@ -1,0 +1,37 @@
+[Unit]
+Description=ERP Server (Go)
+After=network-online.target
+Wants=network-online.target
+# 数据库在另一台机器时不需要下面这行；同机部署时确保 MySQL 先启动。
+# MySQL 官方包的服务名是 mysqld，MariaDB 是 mariadb，写错不会报错（只是等待失效）。
+After=mysqld.service
+
+[Service]
+Type=simple
+User=erp
+Group=erp
+
+# 二进制放在 /usr/local/bin：该目录的 SELinux 标签是 bin_t，
+# systemd 可以直接执行。放在 /opt 下通常需要额外 semanage 规则，否则报 Permission denied。
+ExecStart=/usr/local/bin/erp-server
+
+# 配置通过环境变量注入，文件只有 root 和 erp 可读（权限 0640）。
+# 这样代码里不需要 .env，生产配置也不落在代码目录里。
+EnvironmentFile=/etc/erp/erp.env
+
+Restart=on-failure
+RestartSec=3s
+
+# 日志直接写 stdout/stderr，由 journald 收集：
+#   journalctl -u erp -f
+StandardOutput=journal
+StandardError=journal
+
+# 最小权限加固
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

@@ -167,7 +167,18 @@ go build -o bin/erp-server-linux-amd64 ./cmd/server
 $env:GOOS=''; $env:GOARCH=''
 ```
 
-产物为 ELF 可执行文件；运行时需要 `.env`（或系统环境变量）与可访问的 MySQL。暂未在真实 Linux 主机上验证。
+产物为 ELF 可执行文件（模板与 CSS 已编入其中，服务器上不需要额外文件）。
+
+## 部署（Linux / Rocky 9）
+
+完整步骤见 **[deploy/README.md](deploy/README.md)**，要点：
+
+| 内容 | 位置 |
+|---|---|
+| systemd 单元 | `deploy/erp.service`（`EnvironmentFile=/etc/erp/erp.env`，日志走 journald） |
+| 建库与账号 | `deploy/bootstrap.sql` |
+| 二进制安装位置 | `/usr/local/bin/erp-server`（SELinux 标签 `bin_t`，放 `/opt` 下通常起不来） |
+| 防火墙 | 需放行 8080/tcp |
 
 ## 目录约定
 
