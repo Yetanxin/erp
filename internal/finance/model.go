@@ -33,6 +33,13 @@ var (
 	// ErrAmountExceedsDebt 表示付款金额超过该供应商当前的未结应付合计。
 	// V1.0 不支持预付款（手册明确不做），所以付款金额必须有对应的欠款可冲抵。
 	ErrAmountExceedsDebt = errors.New("付款金额超过该供应商的未结应付金额")
+
+	// 核销相关的领域错误。
+	ErrPaymentNotOpen      = errors.New("该付款单已核销完毕或已撤销")
+	ErrPayableNotOpen      = errors.New("应付单已结清或不属于该供应商")
+	ErrAllocExceedsPayment = errors.New("核销金额合计超过该付款单的未核销余额")
+	ErrAllocExceedsPayable = errors.New("核销金额超过该应付单的未结金额")
+	ErrNoWriteOffLines     = errors.New("请至少填写一条核销金额")
 )
 
 // Payable 是应付账款列表的一行。
@@ -80,6 +87,7 @@ func (p Payable) StatusClass() string {
 type Payment struct {
 	ID            int64
 	PaymentNo     string
+	SupplierID    int64
 	SupplierName  string
 	Amount        string // 付款金额
 	SettledAmount string // 已核销
@@ -89,6 +97,14 @@ type Payment struct {
 	Status        int
 	CreatedBy     string
 	CreatedAt     time.Time
+	// CanWriteOff 表示"还有未核销余额且未撤销"，由 SQL 判断，供列表页决定是否显示「核销」入口。
+	CanWriteOff bool
+}
+
+// WriteOffLine 是一条核销分配：从某笔付款拿出 Amount 冲抵 PayableID 对应应付。
+type WriteOffLine struct {
+	PayableID int64
+	Amount    string
 }
 
 func (p Payment) StatusText() string {

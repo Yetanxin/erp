@@ -18,6 +18,7 @@
       <th>方式</th>
       <th>状态</th>
       <th>创建人</th>
+      <th>操作</th>
     </tr>
   </thead>
   <tbody>
@@ -32,6 +33,13 @@
       <td>{{.Method}}</td>
       <td><span class="tag tag-{{.StatusClass}}">{{.StatusText}}</span></td>
       <td>{{.CreatedBy}}</td>
+      <td>
+        {{if .CanWriteOff}}
+        <a class="link" href="/payments/{{.ID}}/write-off">核销</a>
+        {{else}}
+        <span class="muted">—</span>
+        {{end}}
+      </td>
     </tr>
     {{end}}
   </tbody>

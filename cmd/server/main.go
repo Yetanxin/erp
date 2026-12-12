@@ -141,6 +141,8 @@ func main() {
 	mux.Handle("GET /payments", protected(financeHandler.ListPayments))
 	mux.Handle("GET /payments/new", protected(financeHandler.NewPaymentForm))
 	mux.Handle("POST /payments", protected(financeHandler.CreatePayment))
+	mux.Handle("GET /payments/{id}/write-off", protected(financeHandler.WriteOffForm))
+	mux.Handle("POST /payments/{id}/write-off", protected(financeHandler.CreateWriteOff))
 
 	// "{$}" 表示"只匹配根路径 /"，不会像旧写法 "/" 那样兜住所有未匹配路径。
 	// 首页也受保护：未登录访问 / 会先被送到登录页，而不是先跳到商品页再被踢回来。

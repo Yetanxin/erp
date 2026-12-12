@@ -7,8 +7,9 @@
 
 ## 当前进度
 
-第 11 步：商品 + 供应商 + 采购（新建/审核/入库）+ 库存查询 + 应付账款 + 登录会话 + **付款登记**。
-下一步：核销（把付款分配到应付单），完成「采购到付款」闭环（V0.5）。
+第 12 步（**V0.5 业务闭环已完成**）：商品 → 供应商 → 采购订单 → 审核 → 入库（库存余额+流水）→ 应付自动生成 → 付款登记 → 核销（应付结清），全流程在登录后操作。
+
+下一步：核销撤销、权限（角色），以及投递前的收尾（Linux 部署、演示数据、文档）。
 
 ## 登录
 
@@ -41,6 +42,8 @@
 | `GET /payments` | 付款单列表 |
 | `GET /payments/new` | 登记付款表单 |
 | `POST /payments` | 提交付款（校验金额不超过未结应付） |
+| `GET /payments/{id}/write-off` | 核销页（列出该供应商未结应付） |
+| `POST /payments/{id}/write-off` | 提交核销（写分配明细并回填两侧金额） |
 | `GET /` | 302 跳转到 `/products` |
 | `GET /static/` | 静态资源（CSS） |
 
@@ -103,6 +106,7 @@ FLUSH PRIVILEGES;
 - `0005_create_accounts_payable.sql` —— 建 `accounts_payable`（采购入库时自动生成）
 - `0006_create_users_and_sessions.sql` —— 建 `users`、`sessions`（服务端会话）
 - `0007_create_payments.sql` —— 建 `payments`（付款单，核销余额字段已预留）
+- `0008_create_write_off_details.sql` —— 建 `write_off_details`（付款 ↔ 应付的分配明细）
 
 执行方式（PowerShell）：
 

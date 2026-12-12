@@ -41,6 +41,48 @@ func (s *Service) SupplierOptions(ctx context.Context, limit int) ([]SupplierOpt
 	return s.repo.EnabledSuppliers(ctx, limit)
 }
 
+func (s *Service) PaymentByID(ctx context.Context, id int64) (Payment, error) {
+	return s.repo.PaymentByID(ctx, id)
+}
+
+// OpenPayables 返回某供应商未结清的应付单（核销页的可选项）。
+func (s *Service) OpenPayables(ctx context.Context, supplierID int64) ([]Payable, error) {
+	return s.repo.OpenPayables(ctx, supplierID, 200)
+}
+
+// CreateWriteOff 校验核销金额格式后写入分配明细，返回本次核销合计。
+//
+// 入参 raw 是"应付单 ID → 用户填写的金额字符串"。
+// 只做格式校验；额度是否够用必须由 repo 在事务内用 SQL 判断
+// （否则查完到写入之间别人可能已经核销过）。
+func (s *Service) CreateWriteOff(ctx context.Context, paymentID int64, raw map[int64]string, createdBy string) (string, error) {
+	errs := form.New()
+	lines := make([]WriteOffLine, 0, len(raw))
+
+	for payableID, amountStr := range raw {
+		amount := strings.TrimSpace(amountStr)
+		if amount == "" {
+			continue // 留空 = 本次不核销这一张
+		}
+		if !decimal.IsMoney(amount) {
+			errs.Add("alloc", "核销金额需为最多 12 位整数、2 位小数的非负数")
+			continue
+		}
+		if decimal.IsZero(amount) {
+			continue // 填 0 与不填等价，忽略即可
+		}
+		lines = append(lines, WriteOffLine{PayableID: payableID, Amount: amount})
+	}
+
+	if errs.Any() {
+		return "", errs
+	}
+	if len(lines) == 0 {
+		return "", ErrNoWriteOffLines
+	}
+	return s.repo.CreateWriteOff(ctx, paymentID, lines, createdBy)
+}
+
 // CreatePayment 校验并登记付款，返回付款单号。
 func (s *Service) CreatePayment(ctx context.Context, in CreatePaymentInput, createdBy string) (string, error) {
 	params, fieldErr := normalizePaymentInput(in)
