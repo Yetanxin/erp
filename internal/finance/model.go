@@ -1,22 +1,41 @@
-// Package finance 是"财务"业务域（应收应付、收付款、核销）。
+// Package finance 是"财务"业务域：应付账款、付款、核销。
 //
-// 本轮只实现**应付账款的查询**；应付的生成发生在采购入库的事务里
-// （见 purchase/repo.go 的 Receive），因为"收货"和"欠款"必须同时成立。
+// 当前进度：
+//   - 应付账款：已实现（由采购入库自动生成，见 purchase/repo.go 的 Receive）
+//   - 付款登记：本轮实现（钱付出去这件事本身）
+//   - 核销：下一轮实现（把这笔钱分配到具体应付单，才是"结账"）
 //
-// 后续会在这个包里加：付款登记（payments）、核销明细（write_off_details）、核销撤销。
-// 与 inventory 一样，当前只有查询，所以没有 service 层。
+// 为什么"付款"和"核销"要分开：
+//   现实里付款和结账经常不是同时发生的——先付一笔钱，过几天再和供应商对账，
+//   然后才决定这笔钱结哪几张单。把两者合成一步，就无法处理"一笔付款核销多张应付"。
 package finance
 
-import "time"
+import (
+	"errors"
+	"time"
+)
 
 // 应付单状态。
 const (
-	PayableUnsettled = 0 // 未结清：还没收到任何付款核销
-	PayablePartial   = 1 // 部分结清：核销了一部分
-	PayableSettled   = 2 // 已结清：未结金额为 0
+	PayableUnsettled = 0 // 未结清
+	PayablePartial   = 1 // 部分结清
+	PayableSettled   = 2 // 已结清
 )
 
-// Payable 是应付账款列表的一行（连表带出供应商名称与来源入库单号）。
+// 付款单状态。
+const (
+	PaymentValid    = 1 // 有效
+	PaymentCanceled = 2 // 已撤销
+)
+
+var (
+	ErrSupplierUnavailable = errors.New("供应商不存在或已停用")
+	// ErrAmountExceedsDebt 表示付款金额超过该供应商当前的未结应付合计。
+	// V1.0 不支持预付款（手册明确不做），所以付款金额必须有对应的欠款可冲抵。
+	ErrAmountExceedsDebt = errors.New("付款金额超过该供应商的未结应付金额")
+)
+
+// Payable 是应付账款列表的一行。
 type Payable struct {
 	ID            int64
 	PayableNo     string
@@ -24,12 +43,12 @@ type Payable struct {
 	ReceiptNo     string
 	Amount        string // 应付总额
 	SettledAmount string // 已核销
-	Outstanding   string // 未结金额 = Amount - SettledAmount（由 SQL 计算）
+	Outstanding   string // 未结金额 = Amount - SettledAmount（SQL 现算）
 	Status        int
 	CreatedAt     time.Time
 }
 
-// StatusText 把状态码翻译成中文（映射留在 Go 侧，模板只负责展示）。
+// StatusText 把状态码翻译成中文。
 func (p Payable) StatusText() string {
 	switch p.Status {
 	case PayableUnsettled:
@@ -47,7 +66,7 @@ func (p Payable) StatusText() string {
 func (p Payable) StatusClass() string {
 	switch p.Status {
 	case PayableUnsettled:
-		return "cancelled" // 未结清用醒目色（复用已有样式）
+		return "cancelled"
 	case PayablePartial:
 		return "approved"
 	case PayableSettled:
@@ -55,4 +74,68 @@ func (p Payable) StatusClass() string {
 	default:
 		return "draft"
 	}
+}
+
+// Payment 是付款单列表的一行。
+type Payment struct {
+	ID            int64
+	PaymentNo     string
+	SupplierName  string
+	Amount        string // 付款金额
+	SettledAmount string // 已核销
+	Unsettled     string // 未核销余额 = Amount - SettledAmount
+	PaidAt        time.Time
+	Method        string
+	Status        int
+	CreatedBy     string
+	CreatedAt     time.Time
+}
+
+func (p Payment) StatusText() string {
+	switch p.Status {
+	case PaymentValid:
+		return "有效"
+	case PaymentCanceled:
+		return "已撤销"
+	default:
+		return "未知"
+	}
+}
+
+func (p Payment) StatusClass() string {
+	switch p.Status {
+	case PaymentValid:
+		return "completed"
+	case PaymentCanceled:
+		return "cancelled"
+	default:
+		return "draft"
+	}
+}
+
+// SupplierOption 是付款表单里的供应商下拉项。
+// 与 purchase 模块的同名结构体重复：两处相差无几，等第三处再抽公共主数据查询。
+type SupplierOption struct {
+	ID   int64
+	Code string
+	Name string
+}
+
+// CreatePaymentInput 是登记付款的原始表单输入。
+type CreatePaymentInput struct {
+	SupplierID string
+	Amount     string
+	PaidAt     string // 形如 2026-12-12
+	Method     string
+	Remark     string
+}
+
+// PaymentParams 是校验通过、准备入库的付款数据。
+type PaymentParams struct {
+	SupplierID int64
+	Amount     string
+	PaidAt     time.Time
+	Method     string
+	Remark     string
+	CreatedBy  string
 }

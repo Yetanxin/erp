@@ -1645,3 +1645,489 @@ B. 服务端 session 表（sessions 表存 token）：可撤销、可看在线�
 我建议 B——成本只是一个表和一次查询，但换来"用户停用后立即失效"（手册明确要求），也更好讲。
 
 下一轮开工时按 M2 做：users 表 + 登录页 + 会话 + 中间件，并把 created_by 接上真实用户。
+
+
+
+按你说的，并且以后你自动提交吧
+
+22:44
+CodeBuddy
+深度思考
+开始 M2：登录与会话（方案 B，服务端 session 表）。先把上一轮欠的提交补上，以后我每次改完都会自动提交。
+
+提交上一轮的应付账款功能
+
+git add -A; git commit -m "feat: 应付账款（采购入库时自动生成，含列表查询）" 2>&1; Write-Output "---"; git --no-pager log --oneline -3
+深度思考
+引入 bcrypt 依赖并生成管理员初始密码哈希
+
+$go='C:\Program Files\Go\bin\go.exe'; & $go get golang.org/x/crypto/bcrypt 2>&1; Write-Output "GET:$LASTEXITCODE"; Set-Content -Path 'D:\work\wb\erp\bin\hashgen.go' -Value 'package main import ( "fmt" "golang.org/x/crypto/bcrypt" ) func main() { h, err := bcrypt.GenerateFromPassword([]byte("admin123"), bcrypt.DefaultCost) if err != nil { panic(err) } fmt.Println(string(h)) }' -Encoding UTF8; & $go run bin/hashgen.go 2>&1
+[Craft] Blocked PowerShell command: Set-Content is writing file content without an explicit encoding. This can corrupt non-UTF-8 or BOM-sensitive files on Windows. Detect the file's original encoding and pass a matching -Encoding value, or use the built-in file editing tools instead of shell text replacement.
+深度思考
+main.go
+(写入)
++16
+-0
+查看变更
+引入 bcrypt 并生成密码哈希
+
+$go='C:\Program Files\Go\bin\go.exe'; & $go get golang.org/x/crypto/bcrypt 2>&1; Write-Output "GET:$LASTEXITCODE"; & $go mod tidy 2>&1; Write-Output "TIDY:$LASTEXITCODE"; & $go run ./bin/hashgen 2>&1
+深度思考
+0006_create_users_and_sessions.sql
+(写入)
++59
+-0
+查看变更
+admin_user.sql
+(写入)
++14
+-0
+查看变更
+context.go
+(写入)
++41
+-0
+查看变更
+深度思考
+model.go
+(写入)
++42
+-0
+查看变更
+repo.go
+(写入)
++84
+-0
+查看变更
+service.go
+(写入)
++92
+-0
+查看变更
+middleware.go
+(写入)
++71
+-0
+查看变更
+深度思考
+handler.go
+(写入)
++109
+-0
+查看变更
+login.html
+(写入)
++27
+-0
+查看变更
+layout.html
+(修改)
++9
+-0
+查看变更
+app.css
+(修改)
++44
+-0
+查看变更
+深度思考
+handler.go
+(修改)
++5
+-2
+查看变更
+handler.go
+(修改)
++2
+-2
+查看变更
+handler.go
+(修改)
++10
+-2
+查看变更
+handler.go
+(修改)
++1
+-1
+查看变更
+深度思考
+handler.go
+(修改)
++2
+-2
+查看变更
+handler.go
+(修改)
++2
+-2
+查看变更
+handler.go
+(修改)
++10
+-2
+查看变更
+handler.go
+(修改)
++1
+-1
+查看变更
+深度思考
+handler.go
+(修改)
++2
+-2
+查看变更
+handler.go
+(修改)
++1
+-1
+查看变更
+handler.go
+(修改)
++1
+-1
+查看变更
+handler.go
+(修改)
++2
+-2
+查看变更
+深度思考
+handler.go
+(修改)
++3
+-3
+查看变更
+handler.go
+(修改)
++11
+-1
+查看变更
+handler.go
+(修改)
++1
+-1
+查看变更
+handler.go
+(修改)
++1
+-1
+查看变更
+深度思考
+service.go
+(修改)
++5
+-1
+查看变更
+service.go
+(修改)
++2
+-2
+查看变更
+repo.go
+(修改)
++1
+-0
+查看变更
+repo.go
+(修改)
++5
+-1
+查看变更
+深度思考
+repo.go
+(修改)
++5
+-1
+查看变更
+repo.go
+(修改)
++2
+-2
+查看变更
+model.go
+(修改)
++1
+-0
+查看变更
+深度思考
+repo.go
+(修改)
++1
+-1
+查看变更
+repo.go
+(修改)
++1
+-1
+查看变更
+repo.go
+(修改)
++2
+-2
+查看变更
+purchase_order_detail.html
+(修改)
++2
+-0
+查看变更
+深度思考
+handler.go
+(修改)
++1
+-1
+查看变更
+handler.go
+(修改)
++1
+-1
+查看变更
+handler.go
+(修改)
++1
+-1
+查看变更
+handler.go
+(修改)
++1
+-1
+查看变更
+深度思考
+读取
+main.go
+L55-114
+main.go
+(修改)
++6
+-0
+查看变更
+main.go
+(修改)
++35
+-14
+查看变更
+深度思考
+读取
+main.go
+L120-149
+main.go
+(修改)
++3
+-6
+查看变更
+main.go
+(修改)
++1
+-0
+查看变更
+清理临时工具并编译检查
+
+Remove-Item -Recurse -Force 'D:\work\wb\erp\bin\hashgen' -ErrorAction SilentlyContinue; $go='C:\Program Files\Go\bin\go.exe'; & $go build ./... 2>&1; Write-Output "BUILD:$LASTEXITCODE"; & $go vet ./... 2>&1; Write-Output "VET:$LASTEXITCODE"
+深度思考
+执行用户/会话迁移并创建管理员账号
+
+$mysql='C:\Program Files\MySQL\MySQL Server 5.7\bin\mysql.exe'; $env:MYSQL_PWD='202612erp'; $OutputEncoding = New-Object System.Text.UTF8Encoding $false; [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; Get-Content -Raw -Encoding UTF8 'D:\work\wb\erp\migrations\0006_create_users_and_sessions.sql' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp 2>&1; Write-Output "MIGRATE:$LASTEXITCODE"; Get-Content -Raw -Encoding UTF8 'D:\work\wb\erp\seeds\admin_user.sql' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp 2>&1; Write-Output "SEED:$LASTEXITCODE"; 'SELECT id,username,display_name,status,LENGTH(password_hash) AS hash_len FROM users;' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp -t 2>&1
+test_auth.ps1
+(写入)
++71
+-0
+查看变更
+重新编译并运行登录/会话端到端测试
+
+$go='C:\Program Files\Go\bin\go.exe'; & $go build -o bin/erp-server.exe ./cmd/server 2>&1; Write-Output "BIN:$LASTEXITCODE"; $src='D:\work\wb\erp\bin\test_auth.ps1'; $dst='D:\work\wb\erp\bin\test_auth_run.ps1'; [IO.File]::WriteAllText($dst, [IO.File]::ReadAllText($src, [Text.Encoding]::UTF8), (New-Object Text.UTF8Encoding $true)); & powershell -NoProfile -ExecutionPolicy Bypass -File $dst
+深度思考
+Mostly good, but test 3: 提示=False — the error message "用户名或密码错误" not found in body. Status 401 correct but body missing message. Why?
+
+Possible: the login template renders {{if .Error}} — should show. Unless the body read failed (empty body) because Get-Body on exception response... we did that before successfully.
+
+Or: the 401 response's body is the login page but Chinese check failed due to encoding in the script? Other Chinese checks work (系统管理员 etc.).
+
+Hmm wait — test 3 posts 'username=admin&password=wrong'; service returns ErrInvalidCredentials; handler renders loginPage with Error msg="用户名或密码错误". Template should include it.
+
+Unless... the render failed (e.g., template execution error → logged), and body empty. Let me check e.log for "渲染登录页失败".
+
+Also test 1 printed only status=303 without Location — because $resp.Headers['Location'] maybe null in output? It printed just status. Fine.
+
+Let me check the server log and also curl the login page with a wrong password manually to see body.
+
+Also note: test 4 Cookie数=1 → cookie stored.
+
+Let me inspect log e.log and fetch the 401 body directly.
+
+检查登录失败页面的实际响应内容与服务端日志
+
+Get-Content 'D:\work\wb\erp\bin\e.log' -Encoding UTF8; $env:PORT='18080'; $p = Start-Process -FilePath 'D:\work\wb\erp\bin\erp-server.exe' -PassThru -WorkingDirectory 'D:\work\wb\erp' -RedirectStandardOutput 'D:\work\wb\erp\bin\o2.log' -RedirectStandardError 'D:\work\wb\erp\bin\e2.log'; Start-Sleep -Milliseconds 1300; $b=[Text.Encoding]::UTF8.GetBytes('username=admin&password=wrong'); try { Invoke-WebRequest 'http://127.0.0.1:18080/login' -Method POST -Body $b -ContentType 'application/x-www-form-urlencoded' -MaximumRedirection 0 -UseBasicParsing } catch { $resp=$_.Exception.Response; $sr = New-Object IO.StreamReader($resp.GetResponseStream(), [Text.Encoding]::UTF8); $t = $sr.ReadToEnd(); Write-Output ("status={0} 长度={1}" -f $resp.StatusCode.value__, $t.Length); Write-Output ("含alert={0} 含错误文本={1}" -f $t.Contains('alert-err'), $t.Contains('用户名或密码错误')); if ($t.Length -lt 800) { Write-Output $t } }; Stop-Process -Id $p.Id -Force; Write-Output '--- e2.log:'; Get-Content 'D:\work\wb\erp\bin\e2.log' -Encoding UTF8
+深度思考
+用 curl 直接查看 401 响应的原始内容
+
+$env:PORT='18080'; $p = Start-Process -FilePath 'D:\work\wb\erp\bin\erp-server.exe' -PassThru -WorkingDirectory 'D:\work\wb\erp' -RedirectStandardOutput 'D:\work\wb\erp\bin\o3.log' -RedirectStandardError 'D:\work\wb\erp\bin\e3.log'; Start-Sleep -Milliseconds 1300; $out = & curl.exe -s -i -X POST -d 'username=admin&password=wrong' 'http://127.0.0.1:18080/login' 2>&1; $out | Select-Object -First 20; Write-Output "=== 长度统计 ==="; ($out -join "`n").Length; Stop-Process -Id $p.Id -Force; Write-Output '--- e3.log:'; Get-Content 'D:\work\wb\erp\bin\e3.log' -Encoding UTF8
+深度思考
+用 curl 复核 401 页面内容、Cookie 属性与会话/创建人数据
+
+$env:PORT='18080'; $p = Start-Process -FilePath 'D:\work\wb\erp\bin\erp-server.exe' -PassThru -WorkingDirectory 'D:\work\wb\erp' -RedirectStandardOutput 'D:\work\wb\erp\bin\o4.log' -RedirectStandardError 'D:\work\wb\erp\bin\e4.log'; Start-Sleep -Milliseconds 1300; [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; $html = & curl.exe -s -X POST -d 'username=admin&password=wrong' 'http://127.0.0.1:18080/login' 2>&1 | Out-String; Write-Output ("401 页面含错误文本={0} 含alert-err={1}" -f $html.Contains('用户名或密码错误'), $html.Contains('alert-err')); Write-Output "=== 登录并检查 Set-Cookie ==="; $resp = & curl.exe -s -i -X POST -d 'username=admin&password=admin123' 'http://127.0.0.1:18080/login' 2>&1 | Out-String; Write-Output ("含 Set-Cookie={0} 含 HttpOnly={1} 含 SameSite=Lax={2} 状态行={3}" -f $resp.Contains('Set-Cookie'), $resp.Contains('HttpOnly'), $resp.Contains('SameSite=Lax'), ($resp -split "`r?`n")[0]); Write-Output "=== 停用用户后旧会话失效 ==="; $cookie = [regex]::Match($resp, 'erp_session=([a-f0-9]{64})').Groups[1].Value; Write-Output ("提取到 token 长度={0}" -f $cookie.Length); Stop-Process -Id $p.Id -Force; $mysql='C:\Program Files\MySQL\MySQL Server 5.7\bin\mysql.exe'; $env:MYSQL_PWD='202612erp'; $OutputEncoding = New-Object System.Text.UTF8Encoding $false; 'SELECT id,session_count FROM (SELECT u.id, (SELECT COUNT(*) FROM sessions s WHERE s.user_id=u.id) AS session_count FROM users u WHERE u.username="admin") t;' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp -t 2>&1; 'SELECT id,order_no,created_by FROM purchase_orders ORDER BY id DESC LIMIT 2;' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp -t 2>&1
+深度思考
+验证用户停用后旧会话立即失效（服务端会话的核心优势）
+
+$env:PORT='18080'; $p = Start-Process -FilePath 'D:\work\wb\erp\bin\erp-server.exe' -PassThru -WorkingDirectory 'D:\work\wb\erp' -RedirectStandardOutput 'D:\work\wb\erp\bin\o5.log' -RedirectStandardError 'D:\work\wb\erp\bin\e5.log'; Start-Sleep -Milliseconds 1300; [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; $login = & curl.exe -s -i -X POST -d 'username=admin&password=admin123' 'http://127.0.0.1:18080/login' 2>&1 | Out-String; $token = [regex]::Match($login, 'erp_session=([a-f0-9]{64})').Groups[1].Value; Write-Output ("token={0}..." -f $token.Substring(0,8)); Write-Output "=== 停用前访问商品页 ==="; & curl.exe -s -o NUL -w "status=%{http_code} redirect=%{redirect_url}`n" -b "erp_session=$token" 'http://127.0.0.1:18080/products'; $mysql='C:\Program Files\MySQL\MySQL Server 5.7\bin\mysql.exe'; $env:MYSQL_PWD='202612erp'; $OutputEncoding = New-Object System.Text.UTF8Encoding $false; 'UPDATE users SET status=0 WHERE username="admin";' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp 2>&1; Write-Output "=== 停用后同一 Cookie 访问商品页 ==="; & curl.exe -s -o NUL -w "status=%{http_code} redirect=%{redirect_url}`n" -b "erp_session=$token" 'http://127.0.0.1:18080/products'; Write-Output "=== 恢复启用 ==="; 'UPDATE users SET status=1 WHERE username="admin";' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp 2>&1; Stop-Process -Id $p.Id -Force; 'SELECT username,status FROM users;' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp -t 2>&1
+深度思考
+确认当前依赖与 Go 版本声明
+
+Get-Content 'D:\work\wb\erp\go.mod'
+深度思考
+格式化 go.mod
+
+$go='C:\Program Files\Go\bin\go.exe'; & $go mod edit -fmt 2>&1; Get-Content go.mod
+README.md
+(修改)
++8
+-2
+查看变更
+README.md
+(修改)
++4
+-1
+查看变更
+README.md
+(修改)
++1
+-0
+查看变更
+深度思考
+go.mod
+(写入)
++0
+-0
+README.md
+(修改)
++1
+-0
+查看变更
+README.md
+(修改)
++1
+-1
+查看变更
+深度思考
+README.md
+(修改)
++1
+-1
+查看变更
+README.md
+(修改)
++2
+-0
+查看变更
+learning-log.md
+(修改)
++49
+-2
+查看变更
+深度思考
+最终编译与检查
+
+Remove-Item 'D:\work\wb\erp\bin\test_auth.ps1','D:\work\wb\erp\bin\test_auth_run.ps1' -Force -ErrorAction SilentlyContinue; $go='C:\Program Files\Go\bin\go.exe'; & $go build ./... 2>&1; Write-Output "BUILD:$LASTEXITCODE"; & $go vet ./... 2>&1; Write-Output "VET:$LASTEXITCODE"; & $go build -o bin/erp-server.exe ./cmd/server 2>&1; Write-Output "BIN:$LASTEXITCODE"
+在 2 files 中未发现 linter 错误
+提交本轮登录功能
+
+git add -A; git commit -m "feat: 登录与服务端会话（bcrypt、路由分组、created_by 接真实用户）" 2>&1 | Select-Object -Last 5; Write-Output "---"; git --no-pager log --oneline -2; Write-Output "--- 未推送提交:"; git --no-pager log --oneline origin/main..HEAD 2>&1 | Measure-Object -Line | Select-Object Lines
+深度思考
+提交完成。但有一个回归风险必须先补测：我改动了所有页面共用的 layout 和 page 结构体，必须逐页验证。
+
+登录态下逐页回归验证所有页面
+
+$env:PORT='18080'; $p = Start-Process -FilePath 'D:\work\wb\erp\bin\erp-server.exe' -PassThru -WorkingDirectory 'D:\work\wb\erp' -RedirectStandardOutput 'D:\work\wb\erp\bin\o6.log' -RedirectStandardError 'D:\work\wb\erp\bin\e6.log'; Start-Sleep -Milliseconds 1400; [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; $login = & curl.exe -s -i -X POST -d 'username=admin&password=admin123' 'http://127.0.0.1:18080/login' 2>&1 | Out-String; $token = [regex]::Match($login, 'erp_session=([a-f0-9]{64})').Groups[1].Value; foreach ($u in @('/products','/products/new','/suppliers','/suppliers/new','/purchase-orders','/purchase-orders/new','/purchase-orders/1','/inventory','/payables','/')) { $code = & curl.exe -s -o NUL -w "%{http_code}" -b "erp_session=$token" "http://127.0.0.1:18080$u"; $body = & curl.exe -s -b "erp_session=$token" "http://127.0.0.1:18080$u" 2>&1 | Out-String; $hasNav = $body.Contains('系统管理员'); Write-Output ("{0,-26} status={1} 含导航用户={2}" -f $u, $code, $hasNav) }; Stop-Process -Id $p.Id -Force; Write-Output '--- 服务端日志:'; Get-Content 'D:\work\wb\erp\bin\e6.log' -Encoding UTF8
+深度思考
+本轮完成：登录与服务端会话（M2）
+改动
+文件	内容
+migrations/0006_create_users_and_sessions.sql	users（bcrypt 哈希）、sessions（token 主键 + 过期时间 + 用户状态联合校验）
+seeds/admin_user.sql	演示账号 admin / admin123（哈希由 bcrypt 生成）
+internal/auth/{model,repo,service,middleware,handler}.go	登录校验、会话签发/校验/删除、RequireLogin 中间件、登录页
+internal/web/context.go	CurrentUser + Base（被所有 page 结构体嵌入，模板零改动）
+login.html / layout.html / app.css	登录页、导航按登录态显示、右上角用户与退出
+各模块 handler	page 结构体嵌入 web.Base，渲染时注入当前用户
+purchase	created_by 改为从会话取真实用户名
+main.go	公开路由（健康检查/登录/静态资源）与受保护路由分组
+go.mod	新增 golang.org/x/crypto，go 1.26.0（该库要求）
+验证结果（真实输出）
+登录流程
+
+code
+复制
+插入
+新建文件
+保存
+应用
+1. 未登录访问 /products            -> 303 → /login
+2. GET /login                      -> 200，含表单，无导航
+3. 错误密码                        -> 401，页面含「用户名或密码错误」（curl 复核；见下方陷阱）
+4. 正确登录                        -> 303 /products，Set-Cookie 含 HttpOnly、SameSite=Lax
+5. 登录后 /products                -> 200，含导航 + 「系统管理员」+「退出」
+6. 登录态建采购单                  -> 303 /purchase-orders/7
+   数据库：PO20261212-0001 created_by = admin（此前是 system）
+7. 登出                            -> 303 /login
+8. 登出后访问 /products            -> 303 → /login
+
+额外验证：停用 admin 后，**同一个旧 Cookie** 访问 /products 由 200 变 303 → /login（恢复后正常）
+全页回归（因为改了共用 layout 和所有 page 结构体）
+
+code
+复制
+插入
+新建文件
+保存
+应用
+/products 200  /products/new 200  /suppliers 200  /suppliers/new 200
+/purchase-orders 200  /purchase-orders/new 200  /purchase-orders/1 200
+/inventory 200  /payables 200  / 302（设计如此）
+所有页面均正确显示登录用户名，服务端无渲染错误
+三个关键设计
+服务端会话（表）而不是签名 Cookie：用户被停用后旧 Cookie 立即失效——这一条我实测过（200 → 303），是签名方案做不到的。
+登录失败不区分"用户不存在/密码错误"：分开提示等于提供用户名枚举接口。
+身份只来自服务端：created_by 从会话取而不是表单；实测订单的创建人从 system 变成了 admin。
+一个测试陷阱（已记入日志踩坑表）
+PowerShell 的 Invoke-WebRequest 读 401 响应体时返回空字符串（.NET 会走认证流程，消费掉响应流），我一开始误以为"页面没渲染错误信息"。用 curl.exe 复核才看到 1231 字节、含错误提示。结论：测 401/403 这类响应，用 curl 复核。
+
+你可以自己试
+powershell
+复制
+插入
+新建文件
+保存
+插入到终端
+应用
+go build -o bin/erp-server.exe ./cmd/server
+.\bin\erp-server.exe
+直接访问 http://127.0.0.1:8080/products 会被送到登录页；用 admin / admin123 登录后，右上角能看到用户名和「退出」。刷新页面会话仍在（12 小时有效期）。
+
+明确未验证项
+权限（角色/授权）：完全没有，现在任何登录用户都能访问全部页面。这是 M3。
+会话滑动续期：不做，固定 12 小时。
+改密码/用户管理界面：没有，用户只能手工写 SQL 或改 seed。
+Linux 未跑。
+已提交
+code
+复制
+插入
+新建文件
+保存
+应用
+2d840bc feat: 登录与服务端会话（bcrypt、路由分组、created_by 接真实用户）
+注意：本地比 origin/main 多 6 个提交，一直没推送。建议推一次（需要你在弹出的 GitHub 授权里确认）：
+
+powershell
+复制
+插入
+新建文件
+保存
+插入到终端
+应用
+git push
+另外 git 一直在提示 LF will be replaced by CRLF，这是 Windows 换行转换的默认行为。要彻底消掉可以加一个 .gitattributes（* text=auto eol=lf），我可以在下一轮顺手加上——不影响功能，只是减少噪声。
+
+下一步（你定，我倾向 A）
+A. 付款与核销（2 轮）：付款登记 → 一笔付款核销多张应付 → 同事务更新 settled_amount/status → 核销撤销。做完就是「采购到付款」完整闭环，这才是 V0.5 的核心卖点。
+B. 权限（角色/授权）（1 轮）：roles/permissions + requirePerm，让"采购员不能看应付"成立。
+如果时间紧，我建议 A 优先：闭环是面试演示的骨架，权限属于"讲了更好、不讲也能理解"的部分。

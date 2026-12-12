@@ -21,6 +21,10 @@ var (
 
 	// 非负数量：整数部分 0 或 1~11 位，小数最多 3 位。对应 DECIMAL(14,3)。
 	reQty = regexp.MustCompile(`^(0|[1-9]\d{0,10})(\.\d{1,3})?$`)
+
+	// 非负金额（精确到分）：整数部分 0 或 1~12 位，小数最多 2 位。
+	// 对应付款单/应收应付这类 DECIMAL(14,2) 的金额字段。
+	reMoney = regexp.MustCompile(`^(0|[1-9]\d{0,11})(\.\d{1,2})?$`)
 )
 
 // IsPrice 判断是否为合法的价格字符串（DECIMAL(12,4) 范围）。
@@ -31,6 +35,11 @@ func IsPrice(s string) bool {
 // IsQty 判断是否为合法的数量字符串（DECIMAL(14,3) 范围）。
 func IsQty(s string) bool {
 	return reQty.MatchString(s)
+}
+
+// IsMoney 判断是否为合法的金额字符串（DECIMAL(14,2) 范围，最多两位小数）。
+func IsMoney(s string) bool {
+	return reMoney.MatchString(s)
 }
 
 // IsZero 判断一个已经通过格式校验的十进制字符串是否等于 0。

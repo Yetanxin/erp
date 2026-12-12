@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"strings"
-	"time"
+
+	"github.com/Yetanxin/erp/internal/docno"
 )
 
 // 本模块对外的领域错误。
@@ -89,7 +89,7 @@ func (r *Repo) Create(ctx context.Context, p CreateParams) (int64, string, error
 	}
 
 	// ---- 2) 分配单号 ----
-	orderNo, err := nextDocNo(ctx, tx, docTypePurchaseOrder)
+	orderNo, err := docno.Next(ctx, tx, docTypePurchaseOrder)
 	if err != nil {
 		return 0, "", err
 	}
@@ -284,32 +284,6 @@ func (r *Repo) EnabledSuppliers(ctx context.Context, limit int) ([]SupplierOptio
 	return items, nil
 }
 
-// nextDocNo 在事务内分配单号，格式：<前缀><yyyyMMdd>-<4 位当日序号>。
-//
-// 这里是全项目唯一的"取号"实现，采购订单（PO）和采购入库单（PR）共用，
-// 以后销售订单（SO）也直接调用即可。
-//
-// 串行化原理见调用处注释：UPDATE 持有行锁直到事务提交，
-// 并发的第二个请求会在这一句上等待，因此不会拿到相同序号。
-func nextDocNo(ctx context.Context, tx *sql.Tx, docType string) (string, error) {
-	bizDate := time.Now().Format("2006-01-02")
-
-	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO doc_no_seq (doc_type, biz_date, seq) VALUES (?, ?, 1)
-		ON DUPLICATE KEY UPDATE seq = seq + 1`, docType, bizDate); err != nil {
-		return "", fmt.Errorf("分配单据序号: %w", err)
-	}
-
-	var seq int64
-	if err := tx.QueryRowContext(ctx, `
-		SELECT seq FROM doc_no_seq WHERE doc_type = ? AND biz_date = ?`,
-		docType, bizDate).Scan(&seq); err != nil {
-		return "", fmt.Errorf("读取单据序号: %w", err)
-	}
-
-	return fmt.Sprintf("%s%s-%04d", docType, strings.ReplaceAll(bizDate, "-", ""), seq), nil
-}
-
 // Approve 把采购订单从"草稿"改为"已审核"。
 //
 // 审核前额外确认"供应商与商品仍然是启用状态"：
@@ -454,7 +428,7 @@ func (r *Repo) Receive(ctx context.Context, id int64, createdBy string) (string,
 		return "", fmt.Errorf("订单 %s 没有明细，无法入库", orderNo)
 	}
 
-	receiptNo, err := nextDocNo(ctx, tx, docTypePurchaseReceipt)
+	receiptNo, err := docno.Next(ctx, tx, docTypePurchaseReceipt)
 	if err != nil {
 		return "", err
 	}
@@ -515,7 +489,7 @@ func (r *Repo) Receive(ctx context.Context, id int64, createdBy string) (string,
 	// 5) 生成应付账款
 	// 与入库在同一个事务里完成：货收了就欠钱，这两件事不能只成一件。
 	// 金额直接取订单/入库单金额（totalAmount），保证"应付 = 入库金额"。
-	payableNo, err := nextDocNo(ctx, tx, docTypePayable)
+	payableNo, err := docno.Next(ctx, tx, docTypePayable)
 	if err != nil {
 		return "", err
 	}

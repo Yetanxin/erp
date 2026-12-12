@@ -76,9 +76,10 @@ func main() {
 	inventoryRepo := inventory.NewRepo(db)
 	inventoryHandler := inventory.NewHandler(inventoryRepo, renderer)
 
-	// 财务当前只有应付查询；付款与核销在下一轮加入，届时会引入 service 层。
+	// 财务：应付查询 + 付款登记。核销下一轮加入。
 	financeRepo := finance.NewRepo(db)
-	financeHandler := finance.NewHandler(financeRepo, renderer)
+	financeService := finance.NewService(financeRepo)
+	financeHandler := finance.NewHandler(financeService, renderer)
 
 	// 认证：登录、会话校验。中间件负责拦截未登录请求。
 	authRepo := auth.NewRepo(db)
@@ -137,6 +138,9 @@ func main() {
 	mux.Handle("GET /inventory", protected(inventoryHandler.List))
 
 	mux.Handle("GET /payables", protected(financeHandler.ListPayables))
+	mux.Handle("GET /payments", protected(financeHandler.ListPayments))
+	mux.Handle("GET /payments/new", protected(financeHandler.NewPaymentForm))
+	mux.Handle("POST /payments", protected(financeHandler.CreatePayment))
 
 	// "{$}" 表示"只匹配根路径 /"，不会像旧写法 "/" 那样兜住所有未匹配路径。
 	// 首页也受保护：未登录访问 / 会先被送到登录页，而不是先跳到商品页再被踢回来。

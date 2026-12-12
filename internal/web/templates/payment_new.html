@@ -1,0 +1,57 @@
+{{define "content"}}
+<div class="page-head">
+  <h1>登记付款</h1>
+  <a class="link push-right" href="/payments">← 付款单列表</a>
+</div>
+
+<form class="form" method="post" action="/payments" novalidate>
+  <div class="field">
+    <label for="supplier_id">供应商 <span class="req">*</span></label>
+    <select id="supplier_id" name="supplier_id">
+      <option value="">请选择供应商</option>
+      {{range .Suppliers}}
+      <option value="{{.ID}}" {{if eq $.In.SupplierID (printf "%d" .ID)}}selected{{end}}>{{.Code}} · {{.Name}}</option>
+      {{end}}
+    </select>
+    {{with .Errors.Get "supplier_id"}}<p class="err">{{.}}</p>{{end}}
+  </div>
+
+  <div class="row">
+    <div class="field">
+      <label for="amount">付款金额 <span class="req">*</span></label>
+      <input id="amount" name="amount" value="{{.In.Amount}}" inputmode="decimal" placeholder="0.00">
+      {{with .Errors.Get "amount"}}<p class="err">{{.}}</p>{{end}}
+      <p class="hint">不能超过该供应商当前的未结应付合计（V1.0 不支持预付款）。</p>
+    </div>
+
+    <div class="field">
+      <label for="paid_at">付款日期</label>
+      <input id="paid_at" name="paid_at" value="{{if .In.PaidAt}}{{.In.PaidAt}}{{else}}{{.Today}}{{end}}" placeholder="YYYY-MM-DD">
+      {{with .Errors.Get "paid_at"}}<p class="err">{{.}}</p>{{end}}
+    </div>
+
+    <div class="field">
+      <label for="method">付款方式</label>
+      <select id="method" name="method">
+        <option value="转账" {{if or (eq .In.Method "") (eq .In.Method "转账")}}selected{{end}}>转账</option>
+        <option value="现金" {{if eq .In.Method "现金"}}selected{{end}}>现金</option>
+        <option value="支票" {{if eq .In.Method "支票"}}selected{{end}}>支票</option>
+      </select>
+      {{with .Errors.Get "method"}}<p class="err">{{.}}</p>{{end}}
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="remark">备注</label>
+    <textarea id="remark" name="remark" rows="2" maxlength="255">{{.In.Remark}}</textarea>
+    {{with .Errors.Get "remark"}}<p class="err">{{.}}</p>{{end}}
+  </div>
+
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary">保存付款单</button>
+    <a class="btn btn-ghost" href="/payments">取消</a>
+  </div>
+
+  <p class="hint">保存后只是"钱付出去"的记录，还需要在下一步做「核销」把它分配到具体应付单，账才算结清。</p>
+</form>
+{{end}}

@@ -7,8 +7,8 @@
 
 ## 当前进度
 
-第 10 步：商品 + 供应商 + 采购（新建/审核/入库）+ 库存查询 + 应付账款 + **登录与会话**。
-下一步：付款与核销，形成「采购到付款」闭环（V0.5）。
+第 11 步：商品 + 供应商 + 采购（新建/审核/入库）+ 库存查询 + 应付账款 + 登录会话 + **付款登记**。
+下一步：核销（把付款分配到应付单），完成「采购到付款」闭环（V0.5）。
 
 ## 登录
 
@@ -38,6 +38,9 @@
 | `POST /purchase-orders/{id}/receive` | 确认入库（已审核 → 已完成，同时写库存） |
 | `GET /inventory` | 库存查询（余额 + 流水，只读） |
 | `GET /payables` | 应付账款列表（入库时自动生成，只读） |
+| `GET /payments` | 付款单列表 |
+| `GET /payments/new` | 登记付款表单 |
+| `POST /payments` | 提交付款（校验金额不超过未结应付） |
 | `GET /` | 302 跳转到 `/products` |
 | `GET /static/` | 静态资源（CSS） |
 
@@ -99,6 +102,7 @@ FLUSH PRIVILEGES;
 - `0004_create_receipts_and_inventory.sql` —— 建 `warehouses`（含默认仓库）、`inventory_balances`、`inventory_movements`、`purchase_receipts`、`purchase_receipt_items`
 - `0005_create_accounts_payable.sql` —— 建 `accounts_payable`（采购入库时自动生成）
 - `0006_create_users_and_sessions.sql` —— 建 `users`、`sessions`（服务端会话）
+- `0007_create_payments.sql` —— 建 `payments`（付款单，核销余额字段已预留）
 
 执行方式（PowerShell）：
 
@@ -174,6 +178,7 @@ internal/purchase/  采购订单（含事务建单、单号生成、明细快照
 internal/inventory/ 库存查询（余额 + 流水，只读，无 service 层）
 internal/finance/   财务域（当前只有应付列表；付款与核销待加入）
 internal/auth/      认证：bcrypt 校验、服务端会话、登录中间件
+internal/docno/     单号生成（PO/PR/AP/PY 共用一套规则）
 internal/web/       公共 HTTP 层（模板、静态资源、当前用户 context）
 internal/form/      表单字段错误的通用载体（多模块共用）
 internal/decimal/   十进制字符串格式校验（与数据库 DECIMAL 定义同步）
