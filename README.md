@@ -7,7 +7,8 @@
 
 ## 当前进度
 
-第 8 步：商品 + 供应商 + 采购（新建/审核/入库）+ 库存查询（余额与流水）。下一步做应付账款。
+第 9 步：商品 + 供应商 + 采购（新建/审核/入库）+ 库存查询 + 应付账款（自动生成与列表）。
+下一步：登录与权限，然后做付款与核销，形成「采购到付款」闭环（V0.5）。
 
 已实现路由：
 
@@ -27,6 +28,7 @@
 | `POST /purchase-orders/{id}/approve` | 审核（草稿 → 已审核） |
 | `POST /purchase-orders/{id}/receive` | 确认入库（已审核 → 已完成，同时写库存） |
 | `GET /inventory` | 库存查询（余额 + 流水，只读） |
+| `GET /payables` | 应付账款列表（入库时自动生成，只读） |
 | `GET /` | 302 跳转到 `/products` |
 | `GET /static/` | 静态资源（CSS） |
 
@@ -85,6 +87,7 @@ FLUSH PRIVILEGES;
 - `0002_create_suppliers.sql` —— 建 `suppliers` 表
 - `0003_create_purchase_orders.sql` —— 建 `doc_no_seq`、`purchase_orders`、`purchase_order_items`
 - `0004_create_receipts_and_inventory.sql` —— 建 `warehouses`（含默认仓库）、`inventory_balances`、`inventory_movements`、`purchase_receipts`、`purchase_receipt_items`
+- `0005_create_accounts_payable.sql` —— 建 `accounts_payable`（采购入库时自动生成）
 
 执行方式（PowerShell）：
 
@@ -158,6 +161,7 @@ internal/product/   商品业务域：handler（HTTP）-> service（规则）-> 
 internal/supplier/  供应商业务域，结构与 product 一致
 internal/purchase/  采购订单（含事务建单、单号生成、明细快照、入库写库存）
 internal/inventory/ 库存查询（余额 + 流水，只读，无 service 层）
+internal/finance/   财务域（当前只有应付列表；付款与核销待加入）
 internal/form/      表单字段错误的通用载体（多模块共用）
 internal/decimal/   十进制字符串格式校验（与数据库 DECIMAL 定义同步）
 internal/<模块>/    后续模块同此结构（purchase、inventory、finance …）

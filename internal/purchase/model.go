@@ -83,6 +83,7 @@ type ReceiptInfo struct {
 	Found     bool
 	ID        int64
 	ReceiptNo string
+	PayableNo string // 入库时自动生成的应付单号（本轮新增）
 	CreatedAt time.Time
 }
 

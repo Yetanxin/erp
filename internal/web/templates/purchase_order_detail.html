@@ -73,6 +73,8 @@
     <dd class="mono">{{.Receipt.ReceiptNo}}</dd>
     <dt>入库时间</dt>
     <dd class="mono">{{.Receipt.CreatedAt.Format "2006-01-02 15:04:05"}}</dd>
+    <dt>应付单号</dt>
+    <dd class="mono">{{if .Receipt.PayableNo}}{{.Receipt.PayableNo}}{{else}}<span class="muted">未生成</span>{{end}}</dd>
     <dt>库存变化</dt>
     <dd>已写入库存余额与库存流水（仓库：默认仓库）</dd>
   </dl>

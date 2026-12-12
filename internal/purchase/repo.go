@@ -25,7 +25,11 @@ var (
 const (
 	docTypePurchaseOrder   = "PO"
 	docTypePurchaseReceipt = "PR"
+	docTypePayable         = "AP"
 )
+
+// 应付单初始状态：新建即"未结清"（还没收到任何付款）。
+const payableStatusUnsettled = 0
 
 // defaultWarehouseID 是 V1.0 固定的默认仓库（见 0004 迁移里的 warehouses 记录）。
 const defaultWarehouseID = 1
@@ -499,7 +503,21 @@ func (r *Repo) Receive(ctx context.Context, id int64) (string, error) {
 		}
 	}
 
-	// 5) 订单完结
+	// 5) 生成应付账款
+	// 与入库在同一个事务里完成：货收了就欠钱，这两件事不能只成一件。
+	// 金额直接取订单/入库单金额（totalAmount），保证"应付 = 入库金额"。
+	payableNo, err := nextDocNo(ctx, tx, docTypePayable)
+	if err != nil {
+		return "", err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO accounts_payable (payable_no, supplier_id, receipt_id, order_id, amount, status)
+		VALUES (?, ?, ?, ?, ?, ?)`,
+		payableNo, supplierID, receiptID, id, totalAmount, payableStatusUnsettled); err != nil {
+		return "", fmt.Errorf("生成应付账款: %w", err)
+	}
+
+	// 6) 订单完结
 	if _, err := tx.ExecContext(ctx, `UPDATE purchase_orders SET status = ? WHERE id = ?`,
 		StatusCompleted, id); err != nil {
 		return "", fmt.Errorf("更新采购订单状态: %w", err)
@@ -511,12 +529,17 @@ func (r *Repo) Receive(ctx context.Context, id int64) (string, error) {
 	return receiptNo, nil
 }
 
-// ReceiptByOrder 查询某张订单对应的入库单（没有则 Found=false）。
+// ReceiptByOrder 查询某张订单对应的入库单及其应付单号（没有则 Found=false）。
 func (r *Repo) ReceiptByOrder(ctx context.Context, orderID int64) (ReceiptInfo, error) {
 	var info ReceiptInfo
+	// LEFT JOIN 应付表：入库单一定存在时才可能没有应付（本轮之后不会），
+	// 用 LEFT JOIN 是为了兼容"入库已完成但应付还没生成"的历史数据。
 	err := r.db.QueryRowContext(ctx, `
-		SELECT id, receipt_no, created_at FROM purchase_receipts WHERE order_id = ?`, orderID).
-		Scan(&info.ID, &info.ReceiptNo, &info.CreatedAt)
+		SELECT r.id, r.receipt_no, COALESCE(a.payable_no, ''), r.created_at
+		FROM purchase_receipts r
+		LEFT JOIN accounts_payable a ON a.receipt_id = r.id
+		WHERE r.order_id = ?`, orderID).
+		Scan(&info.ID, &info.ReceiptNo, &info.PayableNo, &info.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ReceiptInfo{}, nil
 	}

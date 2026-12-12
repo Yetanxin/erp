@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Yetanxin/erp/internal/config"
+	"github.com/Yetanxin/erp/internal/finance"
 	"github.com/Yetanxin/erp/internal/inventory"
 	"github.com/Yetanxin/erp/internal/product"
 	"github.com/Yetanxin/erp/internal/purchase"
@@ -74,6 +75,10 @@ func main() {
 	inventoryRepo := inventory.NewRepo(db)
 	inventoryHandler := inventory.NewHandler(inventoryRepo, renderer)
 
+	// 财务当前只有应付查询；付款与核销在下一轮加入，届时会引入 service 层。
+	financeRepo := finance.NewRepo(db)
+	financeHandler := finance.NewHandler(financeRepo, renderer)
+
 	// 5) 注册路由。所有路由集中在这一处，
 	// 以后加鉴权/日志中间件只需在这里包一层，不必去改每个 handler。
 	mux := http.NewServeMux()
@@ -102,6 +107,8 @@ func main() {
 	mux.HandleFunc("POST /purchase-orders/{id}/receive", purchaseHandler.Receive)
 
 	mux.HandleFunc("GET /inventory", inventoryHandler.List)
+
+	mux.HandleFunc("GET /payables", financeHandler.ListPayables)
 
 	// "{$}" 表示"只匹配根路径 /"，不会像旧写法 "/" 那样兜住所有未匹配路径。
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {

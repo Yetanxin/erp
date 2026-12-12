@@ -1,0 +1,43 @@
+{{define "content"}}
+<div class="page-head">
+  <h1>应付账款</h1>
+  <span class="muted">共 {{len .Payables}} 条（最多展示 200 条）</span>
+</div>
+
+{{if .Payables}}
+<table class="grid">
+  <thead>
+    <tr>
+      <th>应付单号</th>
+      <th>供应商</th>
+      <th>来源入库单</th>
+      <th class="num">应付金额</th>
+      <th class="num">已核销</th>
+      <th class="num">未结金额</th>
+      <th>状态</th>
+      <th>生成时间</th>
+    </tr>
+  </thead>
+  <tbody>
+    {{range .Payables}}
+    <tr>
+      <td class="mono">{{.PayableNo}}</td>
+      <td>{{.SupplierName}}</td>
+      <td class="mono">{{.ReceiptNo}}</td>
+      <td class="num">{{.Amount}}</td>
+      <td class="num">{{.SettledAmount}}</td>
+      <td class="num num-strong">{{.Outstanding}}</td>
+      <td><span class="tag tag-{{.StatusClass}}">{{.StatusText}}</span></td>
+      <td class="mono">{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+<p class="hint">应付在采购入库时自动生成，金额 = 入库金额。付款与核销功能将在下一步实现。</p>
+{{else}}
+<div class="empty">
+  <p>还没有应付账款。</p>
+  <p class="muted">采购订单确认入库后会自动生成应付单。</p>
+</div>
+{{end}}
+{{end}}

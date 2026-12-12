@@ -1295,3 +1295,353 @@ Linux 未跑。
 先做库存查询页（GET /inventory：余额列表 + 近期流水，只读）。好处是"进销存"里的"存"第一次可见，验收演示也完整；工作量小（1 个只读页面）。
 直接进财务：应付账款。入库后自动生成应付单，再做付款与核销。这是手册里最难的部分（多对多核销 + 金额分配），值得单独一轮认真做，也是面试最能讲的一块。
 我倾向 1 → 2（先把可视闭环补齐，再啃财务），但这属于你的取舍。
+
+先做库存查询页吧
+
+2026/12/11 14:05
+CodeBuddy
+深度思考
+开始做库存查询页（只读）。
+
+model.go
+(写入)
++61
+-0
+查看变更
+repo.go
+(写入)
++86
+-0
+查看变更
+handler.go
+(写入)
++54
+-0
+查看变更
+深度思考
+inventory_list.html
+(写入)
++82
+-0
+查看变更
+app.css
+(修改)
++13
+-0
+查看变更
+layout.html
+(修改)
++1
+-0
+查看变更
+main.go
+(修改)
++1
+-0
+查看变更
+深度思考
+main.go
+(修改)
++4
+-0
+查看变更
+main.go
+(修改)
++2
+-0
+查看变更
+编译并生成最新二进制
+
+$go='C:\Program Files\Go\bin\go.exe'; & $go build ./... 2>&1; Write-Output "BUILD:$LASTEXITCODE"; & $go vet ./... 2>&1; Write-Output "VET:$LASTEXITCODE"; & $go build -o bin/erp-server.exe ./cmd/server 2>&1; Write-Output "BIN:$LASTEXITCODE"
+深度思考
+验证库存页内容与导航链接
+
+$env:PORT='18080'; $p = Start-Process -FilePath 'D:\work\wb\erp\bin\erp-server.exe' -PassThru -WorkingDirectory 'D:\work\wb\erp' -RedirectStandardOutput 'D:\work\wb\erp\bin\o.log' -RedirectStandardError 'D:\work\wb\erp\bin\e.log'; Start-Sleep -Milliseconds 1400; $r = Invoke-WebRequest 'http://127.0.0.1:18080/inventory' -UseBasicParsing; Write-Output ("status={0} 长度={1}" -f $r.StatusCode, $r.RawContentLength); foreach ($k in @('库存查询','库存余额','库存流水','SP-1001','SP-1002','6.000','10.000','低于安全库存','采购入库','PR20261211-0001','变动后余额','默认仓库')) { Write-Output (" 含[{0}]: {1}" -f $k, $r.Content.Contains($k)) }; $nav = Invoke-WebRequest 'http://127.0.0.1:18080/products' -UseBasicParsing; Write-Output ("商品页导航含库存链接: {0}" -f $nav.Content.Contains('href="/inventory"')); Stop-Process -Id $p.Id -Force; Get-Content 'D:\work\wb\erp\bin\e.log' -Encoding UTF8
+深度思考
+验证"正常库存"分支后恢复原始安全库存值
+
+$mysql='C:\Program Files\MySQL\MySQL Server 5.7\bin\mysql.exe'; $env:MYSQL_PWD='202612erp'; $OutputEncoding = New-Object System.Text.UTF8Encoding $false; [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; 'UPDATE products SET safety_stock=5.000 WHERE id=5;' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp 2>&1; $env:PORT='18080'; $p = Start-Process -FilePath 'D:\work\wb\erp\bin\erp-server.exe' -PassThru -WorkingDirectory 'D:\work\wb\erp' -RedirectStandardOutput 'D:\work\wb\erp\bin\o.log' -RedirectStandardError 'D:\work\wb\erp\bin\e.log'; Start-Sleep -Milliseconds 1400; $r = Invoke-WebRequest 'http://127.0.0.1:18080/inventory' -UseBasicParsing; Write-Output ("含'正常'={0} 含'低于安全库存'={1}" -f $r.Content.Contains('正常'), $r.Content.Contains('低于安全库存')); Stop-Process -Id $p.Id -Force; 'UPDATE products SET safety_stock=50.000 WHERE id=5;' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp 2>&1; 'SELECT id,sku,safety_stock FROM products WHERE id IN (4,5);' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp -t 2>&1
+深度思考
+README.md
+(修改)
++1
+-1
+查看变更
+README.md
+(修改)
++1
+-0
+查看变更
+README.md
+(修改)
++2
+-1
+查看变更
+learning-log.md
+(修改)
++36
+-2
+查看变更
+深度思考
+在 internal 中未发现 linter 错误
+确认本轮变更
+
+git status --short
+本轮完成：库存查询页（只读）
+改动
+文件	内容
+internal/inventory/model.go	Balance / Movement，BizTypeText() 类型映射
+internal/inventory/repo.go	余额查询（含低库存判断）、流水查询
+internal/inventory/handler.go	一次请求加载两块数据并渲染
+inventory_list.html	余额表 + 流水表 + 空态
+app.css / layout.html / main.go	低库存标签、正负着色、导航、GET /inventory
+README.md / docs/learning-log.md	路由表、条目 9（5 道自测题）
+编译、go vet、IDE 诊断全部 0 错误。
+
+验证结果（真实输出）
+code
+复制
+插入
+新建文件
+保存
+应用
+GET /inventory -> 200，3215 字节
+
+含「库存查询」「库存余额」「库存流水」   True
+含 SP-1001 / SP-1002                   True
+含 6.000 / 10.000                      True   ← 与数据库余额一致
+含「低于安全库存」                      True
+含「采购入库」「PR20261211-0001」        True   ← 类型映射与来源单号
+含「变动后余额」「默认仓库」             True
+商品页导航含 /inventory 链接             True
+
+分支覆盖（临时把 SP-1002 安全库存改成 5，验证后已改回 50）：
+  含「正常」= True  含「低于安全库存」= True
+恢复后：SP-1001 safety_stock=20.000、SP-1002 safety_stock=50.000（原值）
+三个设计点（细节在条目 9）
+读写在两个模块：库存的"写"必须和单据状态、余额、流水同事务，所以留在 purchase/repo.go；"读"没这个约束，独立成 internal/inventory。等销售出库也要写库存时，再抽成 inventory 的"接收 tx"函数。
+低库存判断放在 SQL：(b.quantity < p.safety_stock) 是 DECIMAL 精确比较。搬到 Go 就得把字符串转数字，精度问题又回来了。
+只读模块不建 service 层：没有规则、没有事务，加一层转发只会让调用链变长。
+你可以自己看
+powershell
+复制
+插入
+新建文件
+保存
+插入到终端
+应用
+go build -o bin/erp-server.exe ./cmd/server
+.\bin\erp-server.exe
+http://127.0.0.1:8080/inventory —— 应看到两行余额（6.000 / 10.000，都标"低于安全库存"）和三条采购入库流水。
+
+明确未验证项
+空态页面：我没有清空库存数据去验证"还没有库存记录"的渲染（模板里写了，但没实测）。
+分页/筛选：没有。流水只显示最近 50 条、余额最多 200 项。
+多仓库：页面上不做仓库区分（V1.0 只有一个仓库）。
+Linux 未跑。
+下一步：应付账款
+按手册的"采购到付款"，入库后应生成应付。我建议这一轮只做「入库自动生成应付 + 应付列表（只读）」，付款与核销下一轮单独做——因为多对多核销是本项目最难的一块，值得一个完整的回合。
+
+需要你确认两点：
+
+应付单号沿用 doc_no_seq（新增类型 AP，格式 AP20261211-0001）——同意吗？
+应付金额直接取入库单金额（purchase_receipts.total_amount），不单独重算——同意吗？（这样"应付 = 入库金额"永远对得上）
+
+
+可以，就按你说的做。我打算完成0.5的版本就开始投递简历了也就是说给完成登录采购闭环，后面的销售暂时先延后一下。你做的时候可以想一想怎么规划
+
+22:37
+CodeBuddy
+深度思考
+按你确认的做。我先把0.5 版本的路线定下来（放在最后），本轮先完成应付。
+
+0005_create_accounts_payable.sql
+(写入)
++57
+-0
+查看变更
+repo.go
+(修改)
++4
+-0
+查看变更
+model.go
+(修改)
++1
+-0
+查看变更
+深度思考
+repo.go
+(修改)
++15
+-1
+查看变更
+repo.go
+(修改)
++8
+-3
+查看变更
+深度思考
+purchase_order_detail.html
+(修改)
++2
+-0
+查看变更
+model.go
+(写入)
++58
+-0
+查看变更
+repo.go
+(写入)
++53
+-0
+查看变更
+handler.go
+(写入)
++42
+-0
+查看变更
+payable_list.html
+(写入)
++43
+-0
+查看变更
+layout.html
+(修改)
++1
+-0
+查看变更
+main.go
+(修改)
++1
+-0
+查看变更
+main.go
+(修改)
++4
+-0
+查看变更
+main.go
+(修改)
++2
+-0
+查看变更
+编译并生成最新二进制
+
+$go='C:\Program Files\Go\bin\go.exe'; & $go build ./... 2>&1; Write-Output "BUILD:$LASTEXITCODE"; & $go vet ./... 2>&1; Write-Output "VET:$LASTEXITCODE"; & $go build -o bin/erp-server.exe ./cmd/server 2>&1; Write-Output "BIN:$LASTEXITCODE"
+深度思考
+执行 0005 迁移并查看现有订单状态
+
+$mysql='C:\Program Files\MySQL\MySQL Server 5.7\bin\mysql.exe'; $env:MYSQL_PWD='202612erp'; $OutputEncoding = New-Object System.Text.UTF8Encoding $false; [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; Get-Content -Raw -Encoding UTF8 'D:\work\wb\erp\migrations\0005_create_accounts_payable.sql' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp 2>&1; Write-Output "MIGRATE:$LASTEXITCODE"; 'SHOW TABLES;' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp -t 2>&1; 'SELECT id,order_no,status FROM purchase_orders ORDER BY id;' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp -t 2>&1
+验证应付生成、应付列表与订单详情联动
+
+$env:PORT='18080'; $p = Start-Process -FilePath 'D:\work\wb\erp\bin\erp-server.exe' -PassThru -WorkingDirectory 'D:\work\wb\erp' -RedirectStandardOutput 'D:\work\wb\erp\bin\o.log' -RedirectStandardError 'D:\work\wb\erp\bin\e.log'; Start-Sleep -Milliseconds 1400; $base='http://127.0.0.1:18080'; $r0 = Invoke-WebRequest "$base/payables" -UseBasicParsing; Write-Output ("A. 应付列表(空态) status={0} 空态提示={1}" -f $r0.StatusCode, $r0.Content.Contains('还没有应付账款')); Write-Output "B. 审核订单4"; $a = $null; try { $a = Invoke-WebRequest "$base/purchase-orders/4/approve" -Method POST -MaximumRedirection 0 -UseBasicParsing } catch {}; Write-Output (" 审核 status={0}" -f $(if ($a) { $a.StatusCode } else { $_.Exception.Response.StatusCode.value__ })); Write-Output "C. 入库订单4"; try { $b = Invoke-WebRequest "$base/purchase-orders/4/receive" -Method POST -MaximumRedirection 0 -UseBasicParsing; Write-Output (" 入库 status={0} Location={1}" -f $b.StatusCode, $b.Headers['Location']) } catch { $resp=$_.Exception.Response; Write-Output (" 入库 status={0}" -f $resp.StatusCode.value__) }; $r1 = Invoke-WebRequest "$base/payables" -UseBasicParsing; Write-Output ("D. 应付列表 status={0} 含AP单号={1} 含供应商={2} 含入库单号={3} 含11.88={4} 含未结清={5}" -f $r1.StatusCode, $r1.Content.Contains('AP2026'), $r1.Content.Contains('华东日用品供应站'), $r1.Content.Contains('PR2026'), $r1.Content.Contains('11.88'), $r1.Content.Contains('未结清')); $d = Invoke-WebRequest "$base/purchase-orders/4" -UseBasicParsing; Write-Output ("E. 订单4详情 含应付单号={0} 含入库单号={1}" -f $d.Content.Contains('应付单号'), $d.Content.Contains('PR2026')); $d1 = Invoke-WebRequest "$base/purchase-orders/1" -UseBasicParsing; Write-Output ("F. 历史订单1（升级前入库）应付显示'未生成'={0}" -f $d1.Content.Contains('未生成')); Stop-Process -Id $p.Id -Force; Write-Output "--- 服务端日志:"; Get-Content 'D:\work\wb\erp\bin\e.log' -Encoding UTF8
+深度思考
+核对数据库应付记录与页面内容（订单4的供应商是第三家）
+
+$mysql='C:\Program Files\MySQL\MySQL Server 5.7\bin\mysql.exe'; $env:MYSQL_PWD='202612erp'; $OutputEncoding = New-Object System.Text.UTF8Encoding $false; [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; 'SELECT a.id,a.payable_no,s.name AS supplier,a.receipt_id,r.receipt_no,a.order_id,a.amount,a.settled_amount,(a.amount-a.settled_amount) AS outstanding,a.status FROM accounts_payable a JOIN suppliers s ON s.id=a.supplier_id JOIN purchase_receipts r ON r.id=a.receipt_id;' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp -t 2>&1; 'SELECT doc_type,seq FROM doc_no_seq ORDER BY doc_type;' | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp -t 2>&1; $env:PORT='18080'; $p = Start-Process -FilePath 'D:\work\wb\erp\bin\erp-server.exe' -PassThru -WorkingDirectory 'D:\work\wb\erp' -RedirectStandardOutput 'D:\work\wb\erp\bin\o.log' -RedirectStandardError 'D:\work\wb\erp\bin\e.log'; Start-Sleep -Milliseconds 1300; $r = Invoke-WebRequest 'http://127.0.0.1:18080/payables' -UseBasicParsing; Write-Output ("页面含'诚信五金经营部'={0} 含 AP20261212-0001={1}" -f $r.Content.Contains('诚信五金经营部'), $r.Content.Contains('AP20261212-0001')); Stop-Process -Id $p.Id -Force
+深度思考
+README.md
+(修改)
++2
+-1
+查看变更
+README.md
+(修改)
++1
+-0
+查看变更
+README.md
+(修改)
++1
+-0
+查看变更
+README.md
+(修改)
++1
+-0
+查看变更
+learning-log.md
+(修改)
++37
+-2
+查看变更
+深度思考
+在 2 files 中未发现 linter 错误
+确认变更范围
+
+git status --short
+深度思考
+本轮完成：应付账款（入库时自动生成）
+改动
+文件	内容
+migrations/0005_create_accounts_payable.sql	accounts_payable（uk_ap_receipt 一入库单一应付、settled_amount 预留核销）
+internal/purchase/repo.go	入库事务新增第 5 步「生成应付」；详情查询 LEFT JOIN 带出应付单号
+internal/finance/{model,repo,handler}.go	应付列表查询（未结金额现算）
+payable_list.html / layout.html / main.go	页面、导航、GET /payables
+README.md / docs/learning-log.md	路由与迁移清单、条目 10
+验证结果（真实数据）
+code
+复制
+插入
+新建文件
+保存
+应用
+A. 应付列表（空态）        -> 200「还没有应付账款」
+B. 审核订单 4              -> 303
+C. 入库订单 4              -> 303，日志：入库单号 PR20261212-0001
+D. 应付列表                -> 200，含 AP20261212-0001 / PR20261212-0001 / 11.88 / 「未结清」
+E. 订单 4 详情             -> 含「应付单号」「入库单号」
+F. 历史订单 1（升级前入库） -> 应付显示「未生成」（LEFT JOIN 兼容旧数据）
+
+数据库：
+AP20261212-0001 | 诚信五金经营部 | PR20261212-0001 | order 4
+amount=11.88  settled=0.00  outstanding=11.88  status=0
+
+doc_no_seq（按类型+日期分段，跨天能看到重置）：
+AP 1 / PO 5 / PR(2026-12-11) 2 / PR(2026-12-12) 1
+（上一轮我有一次误判“供应商没显示”，原因是订单 4 的供应商是诚信五金经营部，不是华东那家——是我的断言写错了，不是代码问题。）
+
+V0.5 路线图（投递前）
+V0.5 的定义（一句话）：登录后，能完整演示「供应商/商品建档 → 采购下单 → 审核 → 入库 → 库存增加 → 应付生成 → 付款 → 核销 → 应付结清」。
+
+现状盘点：表和页面已有 8 张业务表、6 个页面；缺登录权限、缺付款核销；销售按你的决定延后。
+
+里程碑	内容	关键产出	预计轮次
+M1 ✅ 已完成	采购前半段 + 库存 + 应付	入库 6 步事务、库存双表、应付自动生成	—
+M2 登录与会话	users 表（bcrypt）、登录/登出、签名 Cookie 会话、requireLogin 中间件包住所有业务路由；created_by 从 'system' 换成真实用户	未登录访问任意业务页 → 302 到 /login	1 轮
+M3 权限	roles / permissions / role_permissions，两个角色即可（管理员、采购员）；requirePerm 中间件在后端校验	用 curl 直接请求受限接口 → 403（按钮隐藏不算验证）	1 轮
+M4 付款与核销	payments + write_off_details；付款登记 → 一笔付款核销多张应付 → 同事务更新 settled_amount/status；核销撤销用反向记录	应付列表能看到「已核销/未结」变化；超额核销被拒	1–2 轮
+M5 投递收尾	一键演示数据、README 补操作步骤与截图、Linux 实机部署一次（systemd + 环境变量）、把「并发重复入库」小实验做掉	可在服务器上跑 + 一段可复现的验收清单	1 轮
+排期建议：M2 先做（它是所有后续功能的横切依赖，越晚补返工面越大）；M4 拆成两轮（付款登记一轮、核销一轮），核销是本项目最难的部分，别贪快。
+
+关于"没有销售模块"怎么解释（面试会被问）：
+
+先打通一条完整链路（采购到付款），把事务、状态机、库存、核销四类问题都解决；销售出库在数据模型上复用同一套模式（单据头+行快照、余额+流水、状态机），因此新增销售模块主要是业务规则差异，不是架构差异。
+
+这个回答比"时间不够"强得多，而且是真话。
+
+简历上的三个卖点（现在就已经能讲）
+事务一致性：入库一次涉及 6 张表，用 FOR UPDATE + 单事务保证"库存、流水、单据、应付、订单状态"要么全成要么全不成。
+防重复过账三层防线：状态机 → uk_pr_order → 流水唯一键 (biz_type,biz_id,product_id)，并说清只靠应用层 if 为什么不够。
+金额与精度：DECIMAL + 字符串贯穿、金额由数据库 ROUND 计算、单据行存商品快照。可以举 0.5 × 23.75 = 11.875 → 11.88 这种具体例子。
+还有一个真实的"踩坑故事"可以讲：单号连续但自增 ID 出现空洞——因为 doc_no_seq 的 +1 参与事务回滚，而 auto_increment 不会。这类细节比背概念有说服力。
+
+需要你做两件事
+提交本轮改动：
+powershell
+复制
+插入
+新建文件
+保存
+插入到终端
+应用
+git add -A
+git commit -m "feat: 应付账款（入库自动生成与列表）"
+确认 M2 的会话方案（下一轮开工前定）：
+A. 签名 Cookie（user_id + 过期时间 + HMAC）：无需服务端存储，实现简单，但无法主动踢人；
+B. 服务端 session 表（sessions 表存 token）：可撤销、可看在线会话，多一次 DB 查询。
+我建议 B——成本只是一个表和一次查询，但换来"用户停用后立即失效"（手册明确要求），也更好讲。
+
+下一轮开工时按 M2 做：users 表 + 登录页 + 会话 + 中间件，并把 created_by 接上真实用户。
