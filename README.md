@@ -171,6 +171,8 @@ $env:GOOS=''; $env:GOARCH=''
 
 ## 部署（Linux / Rocky 9）
 
+**已在 Rocky Linux 9.9 + MySQL 8.0.46 实机验证通过**：交叉编译 → 上传 → 建库导表 → systemd 托管 → SELinux/firewalld → 完整业务闭环（登录→建单→审核→入库→应付→付款→核销）。服务常驻内存约 13 MB。
+
 完整步骤见 **[deploy/README.md](deploy/README.md)**，要点：
 
 | 内容 | 位置 |
