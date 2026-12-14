@@ -9,6 +9,7 @@ package provision
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"strings"
 
@@ -114,6 +115,21 @@ func (p *Provisioner) InitOperator(ctx context.Context, dbName, username, passwo
 		return fmt.Errorf("赋予角色: %w", err)
 	}
 	return nil
+}
+
+// Open 打开某个账套库的连接（管理端查看/维护账套内用户时使用）。
+//
+// 每次请求新建连接池、用完即关：管理端访问频率极低，
+// 没必要像业务端那样长期持有 N 个账套的连接。
+func (p *Provisioner) Open(ctx context.Context, dbName string) (*sql.DB, error) {
+	if err := validateDBName(dbName); err != nil {
+		return nil, err
+	}
+	dsn, err := p.dsnFor(dbName, false)
+	if err != nil {
+		return nil, err
+	}
+	return store.Open(ctx, dsn)
 }
 
 // Drop 删除账套库（建库中途失败时的清理）。

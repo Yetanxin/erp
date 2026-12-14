@@ -509,6 +509,48 @@ body.auth {
 .login-wrap { width: 100%; }
 .login-form { max-width: none; }
 
+/* ---------------- 操作员与权限（左右分栏） ---------------- */
+
+.alert-ok {
+  background: var(--ok-soft);
+  border-color: #bbf7d0;
+  color: var(--ok);
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.split-left, .split-right { min-width: 0; }
+
+.grid tr.is-selected td { background: var(--brand-soft); }
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  font-size: 13.5px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.check input { width: 15px; height: 15px; accent-color: var(--brand); }
+.check-ro { cursor: default; }
+
+.perm-group { padding: 8px 0; border-bottom: 1px dashed var(--line); }
+.perm-group:last-child { border-bottom: 0; }
+
+.perm-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--brand-dark);
+  margin-bottom: 2px;
+}
+
 /* ---------------- 响应式：窄屏侧栏折到顶部 ---------------- */
 
 @media (max-width: 900px) {

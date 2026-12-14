@@ -125,33 +125,40 @@ func main() {
 		return authMW.RequireLogin(h)
 	}
 
+	// perm = 登录 + 功能点校验。
+	// 两个中间件的顺序是固定的：先认证（知道"你是谁"），再授权（判断"你能做什么"）。
+	// 权限码与 db/migrations/set/0009 里的 permissions.code 一一对应。
+	perm := func(code string, h http.HandlerFunc) http.Handler {
+		return authMW.RequireLogin(authMW.RequirePerm(code)(h))
+	}
+
 	// 路由按"方法 + 路径"精确匹配。GET /products/new 比 GET /products 更长、更具体，
 	// ServeMux 会自动选择更精确的那条，不需要关心注册顺序。
-	mux.Handle("GET /products", protected(productHandler.List))
-	mux.Handle("GET /products/new", protected(productHandler.NewForm))
-	mux.Handle("POST /products", protected(productHandler.Create))
+	mux.Handle("GET /products", perm("basic.product", productHandler.List))
+	mux.Handle("GET /products/new", perm("basic.product", productHandler.NewForm))
+	mux.Handle("POST /products", perm("basic.product", productHandler.Create))
 
-	mux.Handle("GET /suppliers", protected(supplierHandler.List))
-	mux.Handle("GET /suppliers/new", protected(supplierHandler.NewForm))
-	mux.Handle("POST /suppliers", protected(supplierHandler.Create))
+	mux.Handle("GET /suppliers", perm("basic.supplier", supplierHandler.List))
+	mux.Handle("GET /suppliers/new", perm("basic.supplier", supplierHandler.NewForm))
+	mux.Handle("POST /suppliers", perm("basic.supplier", supplierHandler.Create))
 
 	// {id} 是 Go 1.22 的路径参数写法，handler 里用 r.PathValue("id") 取值。
-	mux.Handle("GET /purchase-orders", protected(purchaseHandler.List))
-	mux.Handle("GET /purchase-orders/new", protected(purchaseHandler.NewForm))
-	mux.Handle("POST /purchase-orders", protected(purchaseHandler.Create))
-	mux.Handle("GET /purchase-orders/{id}", protected(purchaseHandler.Detail))
-	// 状态变更用 POST：GET 应该只读，否则浏览器预取/误点都会改数据。
-	mux.Handle("POST /purchase-orders/{id}/approve", protected(purchaseHandler.Approve))
-	mux.Handle("POST /purchase-orders/{id}/receive", protected(purchaseHandler.Receive))
+	mux.Handle("GET /purchase-orders", perm("supply.purchase_order", purchaseHandler.List))
+	mux.Handle("GET /purchase-orders/new", perm("supply.purchase_order", purchaseHandler.NewForm))
+	mux.Handle("POST /purchase-orders", perm("supply.purchase_order", purchaseHandler.Create))
+	mux.Handle("GET /purchase-orders/{id}", perm("supply.purchase_order", purchaseHandler.Detail))
+	// 审核/入库属于"入库"权限，与"能建单"分开：可以建单但不能入库是真实岗位配置。
+	mux.Handle("POST /purchase-orders/{id}/approve", perm("supply.receipt", purchaseHandler.Approve))
+	mux.Handle("POST /purchase-orders/{id}/receive", perm("supply.receipt", purchaseHandler.Receive))
 
-	mux.Handle("GET /inventory", protected(inventoryHandler.List))
+	mux.Handle("GET /inventory", perm("supply.inventory", inventoryHandler.List))
 
-	mux.Handle("GET /payables", protected(financeHandler.ListPayables))
-	mux.Handle("GET /payments", protected(financeHandler.ListPayments))
-	mux.Handle("GET /payments/new", protected(financeHandler.NewPaymentForm))
-	mux.Handle("POST /payments", protected(financeHandler.CreatePayment))
-	mux.Handle("GET /payments/{id}/write-off", protected(financeHandler.WriteOffForm))
-	mux.Handle("POST /payments/{id}/write-off", protected(financeHandler.CreateWriteOff))
+	mux.Handle("GET /payables", perm("finance.payable", financeHandler.ListPayables))
+	mux.Handle("GET /payments", perm("finance.payment", financeHandler.ListPayments))
+	mux.Handle("GET /payments/new", perm("finance.payment", financeHandler.NewPaymentForm))
+	mux.Handle("POST /payments", perm("finance.payment", financeHandler.CreatePayment))
+	mux.Handle("GET /payments/{id}/write-off", perm("finance.write_off", financeHandler.WriteOffForm))
+	mux.Handle("POST /payments/{id}/write-off", perm("finance.write_off", financeHandler.CreateWriteOff))
 
 	// "{$}" 表示"只匹配根路径 /"，不会像旧写法 "/" 那样兜住所有未匹配路径。
 	// 首页也受保护：未登录访问 / 会先被送到登录页，而不是先跳到商品页再被踢回来。

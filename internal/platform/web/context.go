@@ -12,6 +12,20 @@ type CurrentUser struct {
 	ID          int64
 	Username    string
 	DisplayName string
+
+	// Perms 是该用户拥有的功能点码集合（来自"用户→角色→功能点"）。
+	// 放在 CurrentUser 上而不是 Base 上，是因为 handler 已经习惯写
+	// User: web.UserFromContext(r.Context())，这样模板直接 .User.Can 即可，
+	// 不必去改十几个页面的数据结构。
+	Perms map[string]bool
+}
+
+// Can 判断是否拥有某个功能点。接收者为 nil 时返回 false（未登录页面安全）。
+func (u *CurrentUser) Can(code string) bool {
+	if u == nil {
+		return false
+	}
+	return u.Perms[code]
 }
 
 // userKey 是 context 的私有 key 类型。

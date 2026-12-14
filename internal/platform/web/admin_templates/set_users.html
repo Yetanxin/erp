@@ -1,0 +1,127 @@
+{{define "content"}}
+<div class="page-head">
+  <div>
+    <h1>操作员与权限</h1>
+    <p class="muted">账套 {{.Set.Name}}（<span class="mono">{{.Set.DBName}}</span>）· 共 {{len .Users}} 个操作员</p>
+  </div>
+  <a class="link push-right" href="/sets">← 账套列表</a>
+</div>
+
+{{if .Notice}}<div class="alert alert-ok">{{.Notice}}</div>{{end}}
+{{if .Warn}}<div class="alert alert-err">{{.Warn}}</div>{{end}}
+
+<div class="split">
+  <section class="split-left">
+    <div class="table-wrap">
+      <table class="grid">
+        <thead>
+          <tr>
+            <th>操作员编码</th>
+            <th>操作员全名</th>
+            <th>用户类型</th>
+            <th>状态</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Users}}
+          <tr{{if and $.Selected (eq $.Selected.ID .ID)}} class="is-selected"{{end}}>
+            <td class="mono">{{.Username}}</td>
+            <td>{{.DisplayName}}</td>
+            <td>{{.TypeText}}</td>
+            <td><span class="tag tag-{{.StatusClass}}">{{.StatusText}}</span></td>
+            <td><a class="link" href="/sets/{{$.Set.ID}}/users?user={{.ID}}">权限</a></td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+
+    <h2 class="sub-head">新建操作员</h2>
+    <form class="form" method="post" action="/sets/{{.Set.ID}}/users" autocomplete="off">
+      <div class="row">
+        <div class="field">
+          <label for="username">操作员编码 <span class="req">*</span></label>
+          <input id="username" name="username" maxlength="32" autocomplete="off" placeholder="如 401">
+        </div>
+        <div class="field">
+          <label for="display_name">操作员全名</label>
+          <input id="display_name" name="display_name" maxlength="64" autocomplete="off" placeholder="如 王莉">
+        </div>
+      </div>
+      <div class="field">
+        <label for="password">初始密码 <span class="req">*</span></label>
+        <input id="password" name="password" type="password" autocomplete="new-password" placeholder="至少 6 位">
+        <p class="hint">新操作员默认没有任何权限，创建后在右侧分配角色。</p>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">创建操作员</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="split-right">
+    {{if .Selected}}
+    <div class="card">
+      <dl class="kv">
+        <dt>当前操作员</dt>
+        <dd class="mono">{{.Selected.Username}} · {{.Selected.DisplayName}}</dd>
+        <dt>用户类型</dt>
+        <dd>{{.Selected.TypeText}}</dd>
+        <dt>所属角色</dt>
+        <dd>{{if .Selected.RoleNames}}{{.Selected.RoleNames}}{{else}}<span class="muted">未分配</span>{{end}}</dd>
+      </dl>
+    </div>
+
+    <form method="post" action="/sets/{{.Set.ID}}/users/{{.Selected.ID}}/roles" autocomplete="off">
+      <h2 class="sub-head">分配角色</h2>
+      <div class="card">
+        {{range .Roles}}
+        <label class="check">
+          <input type="checkbox" name="role_ids" value="{{.ID}}" {{if index $.Checked .ID}}checked{{end}}>
+          <span>{{.Name}} <span class="muted">（{{len .Perms}} 项权限）</span></span>
+        </label>
+        {{end}}
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">保存角色</button>
+        <span class="muted">保存后立即生效，无需重新登录</span>
+      </div>
+    </form>
+
+    <h2 class="sub-head">该操作员拥有的权限（只读）</h2>
+    <div class="card">
+      {{range .Modules}}
+      <div class="perm-group">
+        <div class="perm-title">{{.Title}}</div>
+        {{range .Items}}
+        <label class="check check-ro">
+          <input type="checkbox" disabled {{if .Checked}}checked{{end}}>
+          <span>{{.Name}}</span>
+        </label>
+        {{end}}
+      </div>
+      {{end}}
+      <p class="hint">权限只来自角色：要给某人加权限，就给他换/加一个角色——这样任何权限都能追溯到唯一来源。</p>
+    </div>
+
+    <h2 class="sub-head">重置密码</h2>
+    <form class="form" method="post" action="/sets/{{.Set.ID}}/users/{{.Selected.ID}}/password" autocomplete="off">
+      <div class="field">
+        <label for="newpw">新密码 <span class="req">*</span></label>
+        <input id="newpw" name="password" type="password" autocomplete="new-password" placeholder="至少 6 位">
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-ghost">重置密码</button>
+      </div>
+    </form>
+    {{else}}
+    <div class="empty">
+      <div class="empty-icon">＋</div>
+      <p>还没有操作员</p>
+      <p class="muted">先在左侧创建一个，再在右侧给他分配角色。</p>
+    </div>
+    {{end}}
+  </section>
+</div>
+{{end}}

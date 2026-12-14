@@ -99,6 +99,22 @@ func (r *Repo) ListSets(ctx context.Context, limit int) ([]AccountSet, error) {
 	return items, nil
 }
 
+// GetSet 按 ID 取账套（用户管理页需要 db_name）。
+func (r *Repo) GetSet(ctx context.Context, id int64) (AccountSet, error) {
+	var s AccountSet
+	err := r.db.QueryRowContext(ctx, `
+		SELECT id, code, name, db_name, remark, status, created_at
+		FROM account_sets WHERE id = ?`, id).
+		Scan(&s.ID, &s.Code, &s.Name, &s.DBName, &s.Remark, &s.Status, &s.CreatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return AccountSet{}, ErrNotFound
+	}
+	if err != nil {
+		return AccountSet{}, fmt.Errorf("查询账套: %w", err)
+	}
+	return s, nil
+}
+
 // SetExists 判断账套编码或库名是否已被占用（建库前快速失败用）。
 func (r *Repo) SetExists(ctx context.Context, code, dbName string) (bool, error) {
 	var n int

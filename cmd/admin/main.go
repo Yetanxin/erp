@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Yetanxin/erp/internal/admin/provision"
+	"github.com/Yetanxin/erp/internal/admin/setusers"
 	"github.com/Yetanxin/erp/internal/admin/sysadmin"
 	"github.com/Yetanxin/erp/internal/platform/config"
 	"github.com/Yetanxin/erp/internal/platform/store"
@@ -47,9 +48,12 @@ func main() {
 	repo := sysadmin.NewRepo(db)
 	// 建账套需要"建库 + 跑迁移 + 初始化账号"，由 provision 包负责；
 	// 它用系统库 DSN 作模板，按账套库名生成新 DSN。
-	service := sysadmin.NewService(repo, provision.New(cfg.SysDSN))
+	prov := provision.New(cfg.SysDSN)
+	service := sysadmin.NewService(repo, prov)
 	handler := sysadmin.NewHandler(service, renderer)
 	mw := sysadmin.NewMiddleware(service)
+	// 账套内用户/角色维护：连的是各账套库，所以单独一个 handler。
+	usersHandler := setusers.NewHandler(repo, prov, renderer)
 
 	mux := http.NewServeMux()
 
@@ -65,6 +69,12 @@ func main() {
 	mux.Handle("GET /sets", protected(handler.ListSets))
 	mux.Handle("GET /sets/new", protected(handler.NewSetForm))
 	mux.Handle("POST /sets", protected(handler.CreateSet))
+
+	// 账套内操作员与角色
+	mux.Handle("GET /sets/{id}/users", protected(usersHandler.List))
+	mux.Handle("POST /sets/{id}/users", protected(usersHandler.Create))
+	mux.Handle("POST /sets/{id}/users/{uid}/roles", protected(usersHandler.SaveRoles))
+	mux.Handle("POST /sets/{id}/users/{uid}/password", protected(usersHandler.ResetPassword))
 	mux.Handle("GET /{$}", protected(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/sets", http.StatusFound)
 	}))

@@ -43,6 +43,15 @@ func (m *Middleware) RequireLogin(next http.Handler) http.Handler {
 			return
 		}
 
+		// 权限在这里一次性查出来，随用户一起进 context：
+		// 页面用 .User.Can 控制菜单，后端用 RequirePerm 拦截请求，两边同一个来源。
+		perms, perr := m.service.Perms(r.Context(), user.ID)
+		if perr != nil {
+			// 查询失败按"无任何权限"处理：宁可少给，也不能因为一次查询失败而放行。
+			log.Printf("auth: 查询用户权限失败 user=%d: %v", user.ID, perr)
+			perms = map[string]bool{}
+		}
+
 		// 把当前用户写进 context，后续 handler 通过 web.UserFromContext 读取。
 		// 关键在于：**用户身份来自服务端会话**，绝不从表单/URL 里的 user_id 取，
 		// 否则任何人都能伪造身份。
@@ -50,9 +59,35 @@ func (m *Middleware) RequireLogin(next http.Handler) http.Handler {
 			ID:          user.ID,
 			Username:    user.Username,
 			DisplayName: user.DisplayName,
+			Perms:       perms,
 		})
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+// RequirePerm 是"功能点级"授权，必须套在 RequireLogin 之内。
+//
+// 为什么菜单隐藏不够：菜单只是 HTML，直接敲 URL 就绕过了。
+// 真正的边界在服务端——没有这个检查，任何登录用户都能访问任意模块。
+func (m *Middleware) RequirePerm(code string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			u := web.UserFromContext(r.Context())
+			if u == nil || !u.Can(code) {
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				w.WriteHeader(http.StatusForbidden)
+				_, _ = w.Write([]byte("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>403</title>" +
+					"<link rel=\"stylesheet\" href=\"/static/app.css\"></head><body class=\"auth\">" +
+					"<main class=\"auth-wrap\"><h1>403 无权访问</h1>" +
+					"<p class=\"sub\">当前账号没有被授予该功能（" + code + "）</p>" +
+					"<p class=\"hint\">请联系账套管理员在「系统管理 → 用户与角色」中分配权限。</p>" +
+					"<p><a class=\"btn btn-primary\" href=\"/products\">返回商品页</a></p>" +
+					"</main></body></html>"))
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 func redirectToLogin(w http.ResponseWriter, r *http.Request) {

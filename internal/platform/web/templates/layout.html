@@ -17,18 +17,24 @@
 
   <nav class="nav">
     <p class="nav-group">基础资料</p>
-    <a class="nav-link" href="/products">商品管理</a>
-    <a class="nav-link" href="/suppliers">供应商</a>
+    {{if .User.Can "basic.product"}}<a class="nav-link" href="/products">商品管理</a>{{end}}
+    {{if .User.Can "basic.supplier"}}<a class="nav-link" href="/suppliers">供应商</a>{{end}}
 
+    {{if or (.User.Can "supply.purchase_order") (.User.Can "supply.receipt")}}
     <p class="nav-group">采购</p>
-    <a class="nav-link" href="/purchase-orders">采购订单</a>
+    {{if .User.Can "supply.purchase_order"}}<a class="nav-link" href="/purchase-orders">采购订单</a>{{end}}
+    {{end}}
 
+    {{if .User.Can "supply.inventory"}}
     <p class="nav-group">库存</p>
     <a class="nav-link" href="/inventory">库存查询</a>
+    {{end}}
 
+    {{if or (.User.Can "finance.payable") (.User.Can "finance.payment")}}
     <p class="nav-group">财务</p>
-    <a class="nav-link" href="/payables">应付账款</a>
-    <a class="nav-link" href="/payments">付款单</a>
+    {{if .User.Can "finance.payable"}}<a class="nav-link" href="/payables">应付账款</a>{{end}}
+    {{if .User.Can "finance.payment"}}<a class="nav-link" href="/payments">付款单</a>{{end}}
+    {{end}}
   </nav>
 
   <div class="sidebar-foot">
