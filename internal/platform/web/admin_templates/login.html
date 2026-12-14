@@ -1,0 +1,28 @@
+{{define "content"}}
+<h1>ERP 系统管理</h1>
+<p class="sub">系统管理员登录 · 建账套与平台配置</p>
+
+{{if .Error}}
+<div class="alert alert-err">{{.Error}}</div>
+{{end}}
+
+<form class="form login-form" method="post" action="/login" novalidate>
+  <div class="field">
+    <label for="username">管理员账号</label>
+    <input id="username" name="username" value="{{.Username}}" autocomplete="username" autofocus>
+  </div>
+
+  <div class="field">
+    <label for="password">密码</label>
+    <input id="password" name="password" type="password" autocomplete="current-password">
+  </div>
+
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary">登录</button>
+    <span class="muted">会话 8 小时</span>
+  </div>
+
+  <p class="hint">演示账号：sysadmin / sys123456（正式部署请立即修改）</p>
+  <p class="hint">此入口只做平台管理，业务单据请到业务端 8080 用操作员账号登录。</p>
+</form>
+{{end}}

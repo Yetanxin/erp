@@ -14,15 +14,15 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Yetanxin/erp/internal/auth"
-	"github.com/Yetanxin/erp/internal/config"
-	"github.com/Yetanxin/erp/internal/finance"
-	"github.com/Yetanxin/erp/internal/inventory"
-	"github.com/Yetanxin/erp/internal/product"
-	"github.com/Yetanxin/erp/internal/purchase"
-	"github.com/Yetanxin/erp/internal/store"
-	"github.com/Yetanxin/erp/internal/supplier"
-	"github.com/Yetanxin/erp/internal/web"
+	"github.com/Yetanxin/erp/internal/domain/auth"
+	"github.com/Yetanxin/erp/internal/platform/config"
+	"github.com/Yetanxin/erp/internal/domain/finance"
+	"github.com/Yetanxin/erp/internal/domain/inventory"
+	"github.com/Yetanxin/erp/internal/domain/product"
+	"github.com/Yetanxin/erp/internal/domain/purchase"
+	"github.com/Yetanxin/erp/internal/platform/store"
+	"github.com/Yetanxin/erp/internal/domain/supplier"
+	"github.com/Yetanxin/erp/internal/platform/web"
 )
 
 // main 的执行顺序就是服务的"启动依赖链"：

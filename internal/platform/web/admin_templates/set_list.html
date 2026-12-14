@@ -1,0 +1,46 @@
+{{define "content"}}
+<div class="page-head">
+  <div>
+    <h1>账套管理</h1>
+    <p class="muted">共 {{len .Sets}} 个账套 · 一账套对应一个独立业务库</p>
+  </div>
+  <a class="btn btn-primary push-right" href="/sets/new">＋ 新建账套</a>
+</div>
+
+{{if .Sets}}
+<div class="table-wrap">
+  <table class="grid">
+    <thead>
+      <tr>
+        <th>账套编码</th>
+        <th>账套名称</th>
+        <th>业务库</th>
+        <th>状态</th>
+        <th>备注</th>
+        <th>创建时间</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{range .Sets}}
+      <tr>
+        <td class="mono">{{.Code}}</td>
+        <td>{{.Name}}</td>
+        <td class="mono">{{.DBName}}</td>
+        <td><span class="tag tag-{{.StatusClass}}">{{.StatusText}}</span></td>
+        <td>{{if .Remark}}{{.Remark}}{{else}}<span class="muted">—</span>{{end}}</td>
+        <td class="mono">{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+<p class="hint">当前只登记账套信息；<strong>业务库的建库与初始化表将在下一步实现</strong>，届时新建账套会自动得到一套空数据。</p>
+{{else}}
+<div class="empty">
+  <div class="empty-icon">＋</div>
+  <p>还没有账套</p>
+  <p class="muted">一个账套 = 一家公司的一套独立账，数据互不影响。</p>
+  <a class="btn btn-primary" href="/sets/new">新建第一个账套</a>
+</div>
+{{end}}
+{{end}}

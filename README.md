@@ -7,15 +7,29 @@
 
 ## 当前进度
 
-第 12 步（**V0.5 业务闭环已完成**）：商品 → 供应商 → 采购订单 → 审核 → 入库（库存余额+流水）→ 应付自动生成 → 付款登记 → 核销（应付结清），全流程在登录后操作。
+第 13 步：业务闭环已完成（商品 → 供应商 → 采购 → 审核 → 入库 → 库存 → 应付 → 付款 → 核销），
+并新增**独立的系统管理端**（8081）：管理员登录、账套登记、账套内 RBAC 权限框架（角色/功能点/用户角色）。
 
-下一步：核销撤销、权限（角色），以及投递前的收尾（Linux 部署、演示数据、文档）。
+下一步：账套建库与初始化、业务端接入权限校验、管理端用户/角色分配界面。
+
+## 两个服务（同一代码库，同一个 MySQL）
+
+| 服务 | 端口 | 连的库 | 登录身份 | 职责 |
+|---|---|---|---|---|
+| 业务端 `cmd/server` | 8080 | 账套库（如 `erp`） | **操作员**（账套内 `users`） | 商品/供应商/采购/库存/财务 |
+| 系统管理 `cmd/admin` | 8081 | 系统库 `erp_sys` | **系统管理员**（`sys_admin`） | 建账套、平台配置、后续的用户/角色分配 |
+
+> 这不是微服务：两个进程不互相调用，只是共享同一份代码与同一个 MySQL 实例。
+> 拆开的理由是管理面（建账套/改权限）不该要求停业务，且账号体系物理隔离能防止"系统管理员顺手看客户单据"。
 
 ## 登录
 
-演示账号：`admin` / `admin123`（见 `seeds/admin_user.sql`；正式部署必须修改）。
+| 入口 | 账号 | 说明 |
+|---|---|---|
+| 业务端 <http://127.0.0.1:8080/> | `admin` / `admin123` | 账套内操作员（`seeds/admin_user.sql`） |
+| 系统管理 <http://127.0.0.1:8081/> | `sysadmin` / `sys123456` | 系统管理员（`seeds/sys_admin.sql`） |
 
-除健康检查、登录页、静态资源外，所有页面与接口都要求登录；未登录访问会被 303 送到 `/login`。
+两者都是演示账号，正式部署必须修改。除健康检查、登录页、静态资源外，所有页面与接口都要求登录。
 
 已实现路由：
 
@@ -46,6 +60,17 @@
 | `POST /payments/{id}/write-off` | 提交核销（写分配明细并回填两侧金额） |
 | `GET /` | 302 跳转到 `/products` |
 | `GET /static/` | 静态资源（CSS） |
+
+系统管理端（8081）路由：
+
+| 路由 | 说明 |
+|---|---|
+| `GET /healthz` | 系统库探活（无需登录） |
+| `GET /login` / `POST /login` | 管理员登录（`sysadmin`） |
+| `POST /logout` | 退出 |
+| `GET /sets` | 账套列表 |
+| `GET /sets/new` / `POST /sets` | 新建账套（当前只登记元数据） |
+| `GET /` | 302 跳转到 `/sets` |
 
 ## 环境要求
 
@@ -95,26 +120,36 @@ FLUSH PRIVILEGES;
 
 ## 数据库迁移
 
-迁移脚本放在 `migrations/`，命名 `NNNN_描述.sql`，**按编号顺序执行，已执行过的文件不允许修改**（要变就新增下一个编号）。
+两套迁移，作用范围不同：
 
-当前已执行：
+- **账套库**：`db/migrations/set/`，每个账套库（`erp`、`erp_set02` …）都要执行；
+- **系统库**：`db/migrations/sys/`，全平台只执行一次。
+
+命名 `NNNN_描述.sql`，**按编号顺序执行，已执行过的文件不允许修改**（要变就新增下一个编号）。
+
+账套库当前已执行：
 
 - `0001_init.sql` —— 建 `products` 表
 - `0002_create_suppliers.sql` —— 建 `suppliers` 表
 - `0003_create_purchase_orders.sql` —— 建 `doc_no_seq`、`purchase_orders`、`purchase_order_items`
 - `0004_create_receipts_and_inventory.sql` —— 建 `warehouses`（含默认仓库）、`inventory_balances`、`inventory_movements`、`purchase_receipts`、`purchase_receipt_items`
 - `0005_create_accounts_payable.sql` —— 建 `accounts_payable`（采购入库时自动生成）
-- `0006_create_users_and_sessions.sql` —— 建 `users`、`sessions`（服务端会话）
+- `0006_create_users_and_sessions.sql` —— 建 `users`、`sessions`（操作员账号与服务端会话）
 - `0007_create_payments.sql` —— 建 `payments`（付款单，核销余额字段已预留）
 - `0008_create_write_off_details.sql` —— 建 `write_off_details`（付款 ↔ 应付的分配明细）
+- `0009_create_roles_permissions.sql` —— 建 `roles`、`permissions`、`role_permissions`、`user_roles`（RBAC 框架 + 8 个功能点 + 2 个内置角色）
 
-执行方式（PowerShell）：
+系统库当前已执行：
+
+- `0001_init_sys.sql` —— 建 `sys_admin`、`account_sets`、`sys_sessions`
+
+执行方式（PowerShell，以账套库为例）：
 
 ```powershell
 $env:MYSQL_PWD='你的密码'
 $OutputEncoding = New-Object System.Text.UTF8Encoding $false
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
-Get-Content -Raw -Encoding UTF8 'migrations\0001_init.sql' | mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp
+Get-Content -Raw -Encoding UTF8 'db\migrations\set\0001_init.sql' | mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp
 ```
 
 三个要点，缺一个就会出问题：
@@ -125,20 +160,32 @@ Get-Content -Raw -Encoding UTF8 'migrations\0001_init.sql' | mysql --default-cha
 
 ## 演示数据（可选）
 
-`seeds/` 与 `migrations/` 是两类东西，不要混：
+`db/seeds/` 与 `db/migrations/` 是两类东西，不要混：
 
-- `migrations/` 是**结构**，每个环境都必须执行，且只能追加；
-- `seeds/` 是**数据**，只有本地开发/演示需要，生产环境不执行。
+- `db/migrations/` 是**结构**，每个环境都必须执行，且只能追加；
+- `db/seeds/` 是**数据**，只有本地开发/演示需要，生产环境不执行。`set/` 给账套库，`sys/` 给系统库。
 
 ```powershell
 $env:MYSQL_PWD='你的密码'
 $OutputEncoding = New-Object System.Text.UTF8Encoding $false
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
-Get-Content -Raw -Encoding UTF8 'seeds\demo_products.sql' | mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp
+Get-Content -Raw -Encoding UTF8 'db\seeds\set\demo_products.sql' | mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp
 ```
 
-可用脚本：`seeds/admin_user.sql`（管理员账号）、`seeds/demo_products.sql`（5 条商品）、`seeds/demo_suppliers.sql`（3 条供应商）。
-两者都可重复执行（靠唯一索引 + `ON DUPLICATE KEY UPDATE` 保证幂等）。
+可用脚本（账套库）：`db/seeds/set/admin_user.sql`（操作员账号 `admin`）、`db/seeds/set/demo_products.sql`（5 条商品）、`db/seeds/set/demo_suppliers.sql`（3 条供应商）。
+可用脚本（系统库）：`db/seeds/sys/sys_admin.sql`（系统管理员 `sysadmin`）。
+都可重复执行（靠唯一索引 + `ON DUPLICATE KEY UPDATE` 保证幂等）。
+
+### 重置为「从 0 开始」（演示/验收前用）
+
+```powershell
+Get-Content -Raw -Encoding UTF8 'db\seeds\set\reset_business_data.sql' | mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u erp_a erp
+```
+
+- **清空**：采购订单、入库单、库存余额与流水、应付、付款、核销、单号计数、登录会话
+- **保留**：商品、供应商、仓库、用户（主数据不清，否则连采购单都开不出来）
+
+执行后系统回到"只有主数据"的状态：各页面显示空态与"下一步该做什么"的引导，适合完整演示一遍从建档到核销。
 
 ## 运行
 
@@ -149,23 +196,36 @@ go build -o bin/erp-server.exe ./cmd/server
 
 浏览器打开 <http://127.0.0.1:8080/products>。
 
-## 一键启动（推荐）
+## 数据库分两套迁移
 
-### Windows：**双击**（不用开命令行）
+| 目录 | 作用范围 | 谁来执行 |
+|---|---|---|
+| `db/migrations/set/` | **每个账套库**（`erp`、`erp_set02` …），表结构 + RBAC 框架 | 每建一个账套都要跑一遍 |
+| `db/migrations/sys/` | **系统库** `erp_sys`（管理员、账套登记、管理端会话），全平台只有一份 | 只跑一次 |
 
-| 文件 | 作用 |
-|---|---|
-| `scripts\start-win.cmd` | **双击即可**：首次自动编译 → 启动服务（独立最小化窗口）→ 等 `/healthz` 就绪 → 打开登录页 |
-| `scripts\stop-win.cmd` | **双击即可**：停止服务 |
+`erp_sys` 需要单独授权（应用账号默认只对 `erp.*` 有权限）：
 
-- 服务跑在独立的 "ERP Server" 窗口里（最小化），窗口用 `Ctrl+F5` 刷新浏览器不影响；**关掉那个窗口即停止服务**。
-- 没就绪时脚本会自己报错并提示看哪个窗口，不会一闪而过。
+```sql
+CREATE DATABASE IF NOT EXISTS erp_sys DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+GRANT ALL PRIVILEGES ON erp_sys.* TO 'erp_a'@'localhost';
+FLUSH PRIVILEGES;
+```
 
-> `.ps1` **不要直接双击**：Windows 默认用记事本打开它，或窗口一闪就关（执行策略）。需要命令行用法时才用：
-> ```powershell
-> powershell -ExecutionPolicy Bypass -File .\scripts\start-win.ps1 -NoBrowser
-> powershell -ExecutionPolicy Bypass -File .\scripts\start-win.ps1 -Stop
-> ```
+## 一键启动
+
+### Windows：双击（三个脚本）
+
+| 脚本 | 起什么 | 窗口标题 | 打开 |
+|---|---|---|---|
+| `scripts\start-all.bat` | 同时起两个服务（各占一个窗口） | ERP Server / ERP SysAdmin | 启动器自身立即退出 |
+| `scripts\start-erp.bat` | 只起业务端 | `ERP Server :8080` | <http://127.0.0.1:8080/> |
+| `scripts\start-admin.bat` | 只起系统管理端 | `ERP SysAdmin :8081` | <http://127.0.0.1:8081/> |
+
+行为一致：**双击 → 自动编译对应服务 → 在当前窗口前台运行 → 2 秒后打开页面 → 关掉窗口即停止**。
+
+- 已运行时再双击：不重复启动，直接打开页面
+- 编译失败/端口被占：窗口停住显示原因（不会一闪而过）
+- 控制台已切 UTF-8，服务自己打印的中文日志不乱码
 
 ### Linux（systemd 部署机）
 
@@ -222,18 +282,16 @@ internal/product/   商品业务域：handler（HTTP）-> service（规则）-> 
 internal/supplier/  供应商业务域，结构与 product 一致
 internal/purchase/  采购订单（含事务建单、单号生成、明细快照、入库写库存）
 internal/inventory/ 库存查询（余额 + 流水，只读，无 service 层）
-internal/finance/   财务域（当前只有应付列表；付款与核销待加入）
-internal/auth/      认证：bcrypt 校验、服务端会话、登录中间件
-internal/docno/     单号生成（PO/PR/AP/PY 共用一套规则）
-internal/web/       公共 HTTP 层（模板、静态资源、当前用户 context）
-internal/form/      表单字段错误的通用载体（多模块共用）
-internal/decimal/   十进制字符串格式校验（与数据库 DECIMAL 定义同步）
-internal/<模块>/    后续模块同此结构（purchase、inventory、finance …）
-scripts/            启停脚本（Windows / Linux）
-deploy/             部署产物：systemd 单元、建库脚本、部署手册
-migrations/         结构变更脚本，按编号手动执行，只能追加
-seeds/              演示数据脚本，可选执行
-docs/               学习日志等文档
+internal/domain/<业务域>/  账套内业务：product / supplier / purchase / inventory / finance / auth
+internal/admin/sysadmin/   系统管理端业务域：管理员登录、账套登记
+internal/platform/         与业务无关的公共能力：config / store / web / form / decimal / docno
+cmd/server/                业务端入口（8080）
+cmd/admin/                 系统管理端入口（8081）
+db/migrations/{set,sys}/   结构变更脚本（账套库 / 系统库），只能追加
+db/seeds/{set,sys}/        演示数据脚本（账套库 / 系统库）
+scripts/                   启动脚本（Windows 三个 bat / Linux 一个 sh）
+deploy/                    部署产物：systemd 单元、建库脚本、部署手册
+docs/                      学习日志等文档
 ```
 
 ## 开发约定
