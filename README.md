@@ -149,6 +149,34 @@ go build -o bin/erp-server.exe ./cmd/server
 
 浏览器打开 <http://127.0.0.1:8080/products>。
 
+## 一键启动（推荐）
+
+| 平台 | 脚本 | 行为 |
+|---|---|---|
+| Windows（本地开发） | `scripts\start-win.ps1` | 源码有变更则自动编译 → 后台启动 → 等 `/healthz` 通过 → 打开浏览器 |
+| Linux（systemd 部署） | `scripts/start-linux.sh` | 启动/重启服务 → 等 `/healthz` → 打印本机与局域网地址 |
+
+```powershell
+# Windows
+.\scripts\start-win.ps1              # 启动并打开页面
+.\scripts\start-win.ps1 -NoBrowser   # 只启动
+.\scripts\start-win.ps1 -Stop        # 停止
+.\scripts\start-win.ps1 -Port 18080  # 指定端口
+
+# 若被 ExecutionPolicy 拦住
+powershell -ExecutionPolicy Bypass -File .\scripts\start-win.ps1
+```
+
+```bash
+# Linux（部署机）
+sudo ./scripts/start-linux.sh            # 启动
+sudo ./scripts/start-linux.sh --restart  # 重启
+./scripts/start-linux.sh --status        # 只查状态
+sudo ./scripts/start-linux.sh --stop     # 停止
+```
+
+脚本会在启动后做健康检查（`/healthz` 返回 `ok` 才算成功），避免"进程起来了但数据库连不上"这种假成功。
+
 ## 验证
 
 ```powershell
@@ -200,6 +228,8 @@ internal/web/       公共 HTTP 层（模板、静态资源、当前用户 conte
 internal/form/      表单字段错误的通用载体（多模块共用）
 internal/decimal/   十进制字符串格式校验（与数据库 DECIMAL 定义同步）
 internal/<模块>/    后续模块同此结构（purchase、inventory、finance …）
+scripts/            启停脚本（Windows / Linux）
+deploy/             部署产物：systemd 单元、建库脚本、部署手册
 migrations/         结构变更脚本，按编号手动执行，只能追加
 seeds/              演示数据脚本，可选执行
 docs/               学习日志等文档
