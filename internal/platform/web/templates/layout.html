@@ -6,32 +6,67 @@
   <title>{{.Title}} · 进销存 ERP</title>
   <link rel="stylesheet" href="/static/app.css">
 </head>
-<body>
-  <header class="topbar">
-    <a class="brand" href="/products">进销存 ERP</a>
-    {{/* 未登录时（登录页）不显示导航与用户区，避免出现"点进去又被踢回登录页"的体验 */}}
-    {{if .User}}
-    <nav>
-      <a href="/products">商品管理</a>
-      <a href="/suppliers">供应商</a>
-      <a href="/purchase-orders">采购订单</a>
-      <a href="/inventory">库存</a>
-      <a href="/payables">应付</a>
-      <a href="/payments">付款</a>
-    </nav>
-    <div class="userbox">
-      <span class="muted">{{.User.DisplayName}}</span>
-      <form method="post" action="/logout">
-        <button type="submit" class="btn-link">退出</button>
-      </form>
-    </div>
-    {{end}}
-  </header>
+<body{{if .User}} class="app"{{else}} class="auth"{{end}}>
 
-  <main class="container">
+{{if .User}}
+<aside class="sidebar">
+  <a class="brand" href="/products">
+    <span class="brand-mark">ERP</span>
+    <span class="brand-text">进销存系统</span>
+  </a>
+
+  <nav class="nav">
+    <p class="nav-group">基础资料</p>
+    <a class="nav-link" href="/products">商品管理</a>
+    <a class="nav-link" href="/suppliers">供应商</a>
+
+    <p class="nav-group">采购</p>
+    <a class="nav-link" href="/purchase-orders">采购订单</a>
+
+    <p class="nav-group">库存</p>
+    <a class="nav-link" href="/inventory">库存查询</a>
+
+    <p class="nav-group">财务</p>
+    <a class="nav-link" href="/payables">应付账款</a>
+    <a class="nav-link" href="/payments">付款单</a>
+  </nav>
+
+  <div class="sidebar-foot">
+    <span class="user-name" title="{{.User.Username}}">{{.User.DisplayName}}</span>
+    <form method="post" action="/logout">
+      <button type="submit" class="btn-link">退出</button>
+    </form>
+  </div>
+</aside>
+
+<div class="main">
+  <header class="topbar">
+    <nav class="crumbs"><span>{{.Title}}</span></nav>
+    <span class="topbar-user">{{.User.Username}}</span>
+  </header>
+  <main class="content">
     {{template "content" .}}
   </main>
+</div>
 
-  <footer class="footer">中小企业进销存 ERP · Go + MySQL</footer>
+<script>
+  // 侧栏高亮当前栏目：纯增强，JS 不执行时只是不高亮，功能不受影响。
+  (function () {
+    var path = location.pathname;
+    var links = document.querySelectorAll('.nav-link');
+    for (var i = 0; i < links.length; i++) {
+      var href = links[i].getAttribute('href');
+      if (href === path || path.indexOf(href + '/') === 0) {
+        links[i].classList.add('is-active');
+      }
+    }
+  })();
+</script>
+{{else}}
+<main class="auth-wrap">
+  {{template "content" .}}
+</main>
+{{end}}
+
 </body>
 </html>{{end}}

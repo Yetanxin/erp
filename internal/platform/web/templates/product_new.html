@@ -4,7 +4,7 @@
   <a class="link" href="/products">← 返回列表</a>
 </div>
 
-<form class="form" method="post" action="/products" novalidate>
+<form class="form" method="post" action="/products" novalidate autocomplete="off">
   <div class="field">
     <label for="sku">商品编码 <span class="req">*</span></label>
     <input id="sku" name="sku" value="{{.In.SKU}}" maxlength="32" autocomplete="off" placeholder="如 SP-1006">

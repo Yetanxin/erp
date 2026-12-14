@@ -24,7 +24,7 @@
 </div>
 
 {{if .Payables}}
-<form class="form form-wide" method="post" action="/payments/{{.Payment.ID}}/write-off" novalidate>
+<form class="form form-wide" method="post" action="/payments/{{.Payment.ID}}/write-off" novalidate autocomplete="off">
   <h2 class="sub-head">该供应商的未结应付</h2>
 
   <table class="grid grid-form">
