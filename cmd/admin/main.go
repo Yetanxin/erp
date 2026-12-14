@@ -75,6 +75,11 @@ func main() {
 	mux.Handle("POST /sets/{id}/users", protected(usersHandler.Create))
 	mux.Handle("POST /sets/{id}/users/{uid}/roles", protected(usersHandler.SaveRoles))
 	mux.Handle("POST /sets/{id}/users/{uid}/password", protected(usersHandler.ResetPassword))
+
+	// 账套内角色与角色权限（角色是权限的唯一载体）
+	mux.Handle("GET /sets/{id}/roles", protected(usersHandler.Roles))
+	mux.Handle("POST /sets/{id}/roles", protected(usersHandler.CreateRole))
+	mux.Handle("POST /sets/{id}/roles/{rid}/perms", protected(usersHandler.SaveRolePerms))
 	mux.Handle("GET /{$}", protected(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/sets", http.StatusFound)
 	}))

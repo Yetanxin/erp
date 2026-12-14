@@ -104,7 +104,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 		p.Modules = mods
 	}
 
-	h.render(w, http.StatusOK, p)
+	h.render(w, http.StatusOK, "set_users.html", p)
 }
 
 // SaveRoles 处理 POST /sets/{id}/users/{uid}/roles（整体替换角色）。
@@ -255,10 +255,10 @@ func (h *Handler) redirect(w http.ResponseWriter, r *http.Request, setID, uid in
 	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 
-func (h *Handler) render(w http.ResponseWriter, status int, data page) {
+func (h *Handler) render(w http.ResponseWriter, status int, pageName string, data any) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
-	if err := h.renderer.Render(w, "set_users.html", data); err != nil {
+	if err := h.renderer.Render(w, pageName, data); err != nil {
 		log.Printf("setusers: 渲染失败: %v", err)
 	}
 }

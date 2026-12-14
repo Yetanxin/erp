@@ -1,0 +1,104 @@
+{{define "content"}}
+<div class="page-head">
+  <div>
+    <h1>角色与权限</h1>
+    <p class="muted">账套 {{.Set.Name}}（<span class="mono">{{.Set.DBName}}</span>）· 共 {{len .Roles}} 个角色</p>
+  </div>
+  <a class="link push-right" href="/sets/{{.Set.ID}}/users">操作员 →</a>
+</div>
+
+{{if .Notice}}<div class="alert alert-ok">{{.Notice}}</div>{{end}}
+{{if .Warn}}<div class="alert alert-err">{{.Warn}}</div>{{end}}
+
+<div class="split">
+  <section class="split-left">
+    <div class="table-wrap">
+      <table class="grid">
+        <thead>
+          <tr>
+            <th>角色编码</th>
+            <th>角色名称</th>
+            <th>类型</th>
+            <th class="num">权限数</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Roles}}
+          <tr{{if and $.Selected (eq $.Selected.ID .ID)}} class="is-selected"{{end}}>
+            <td class="mono">{{.Code}}</td>
+            <td>{{.Name}}</td>
+            <td>
+              {{if .IsBuiltin}}<span class="tag tag-approved">内置</span>
+              {{else}}<span class="tag tag-draft">自定义</span>{{end}}
+            </td>
+            <td class="num">{{len .Perms}}</td>
+            <td><a class="link" href="/sets/{{$.Set.ID}}/roles?role={{.ID}}">权限</a></td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+
+    <h2 class="sub-head">新建角色</h2>
+    <form class="form" method="post" action="/sets/{{.Set.ID}}/roles" autocomplete="off">
+      <div class="row">
+        <div class="field">
+          <label for="code">角色编码 <span class="req">*</span></label>
+          <input id="code" name="code" maxlength="32" autocomplete="off" spellcheck="false" placeholder="如 finance_clerk">
+        </div>
+        <div class="field">
+          <label for="name">角色名称 <span class="req">*</span></label>
+          <input id="name" name="name" maxlength="64" autocomplete="off" placeholder="如 财务专员">
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">创建角色</button>
+        <span class="muted">创建后在右侧勾选权限</span>
+      </div>
+    </form>
+  </section>
+
+  <section class="split-right">
+    {{if .Selected}}
+    <div class="card">
+      <dl class="kv">
+        <dt>当前角色</dt>
+        <dd class="mono">{{.Selected.Code}} · {{.Selected.Name}}</dd>
+        <dt>类型</dt>
+        <dd>{{if .Selected.IsBuiltin}}内置（不可删除）{{else}}自定义{{end}}</dd>
+        <dt>已勾选</dt>
+        <dd>{{len .Selected.Perms}} 项</dd>
+      </dl>
+    </div>
+
+    <form method="post" action="/sets/{{.Set.ID}}/roles/{{.Selected.ID}}/perms" autocomplete="off">
+      <h2 class="sub-head">勾选该角色的功能权限</h2>
+      <div class="card">
+        {{range .Groups}}
+        <div class="perm-group">
+          <div class="perm-title">{{.Title}}</div>
+          {{range .Items}}
+          <label class="check">
+            <input type="checkbox" name="permission_ids" value="{{.ID}}" {{if index $.Checked .ID}}checked{{end}}>
+            <span>{{.Name}} <span class="muted mono">{{.Code}}</span></span>
+          </label>
+          {{end}}
+        </div>
+        {{end}}
+        <p class="hint">保存后，属于该角色的操作员立刻获得/失去对应菜单与接口权限（无需重新登录）。</p>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">保存权限</button>
+      </div>
+    </form>
+    {{else}}
+    <div class="empty">
+      <div class="empty-icon">＋</div>
+      <p>还没有角色</p>
+      <p class="muted">先在左侧创建一个角色，再勾选它的功能权限。</p>
+    </div>
+    {{end}}
+  </section>
+</div>
+{{end}}

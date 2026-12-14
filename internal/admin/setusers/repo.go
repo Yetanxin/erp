@@ -64,10 +64,11 @@ func (u UserRow) StatusClass() string {
 
 // Role 是账套内的角色。
 type Role struct {
-	ID    int64
-	Code  string
-	Name  string
-	Perms []string // 该角色拥有的功能点码
+	ID        int64
+	Code      string
+	Name      string
+	IsBuiltin bool     // 内置角色不可删除（账套主管是兜底身份）
+	Perms     []string // 该角色拥有的功能点码
 }
 
 // ModuleGroup 用于模板按"基本信息 / 供应链 / 财务"分组渲染权限树。
@@ -128,13 +129,13 @@ func ListRoles(ctx context.Context, db *sql.DB) ([]Role, error) {
 	roles := make([]Role, 0, 4)
 	index := map[int64]int{}
 
-	rows, err := db.QueryContext(ctx, `SELECT id, code, name FROM roles ORDER BY id`)
+	rows, err := db.QueryContext(ctx, `SELECT id, code, name, is_builtin FROM roles ORDER BY id`)
 	if err != nil {
 		return nil, fmt.Errorf("查询角色: %w", err)
 	}
 	for rows.Next() {
 		var r Role
-		if err := rows.Scan(&r.ID, &r.Code, &r.Name); err != nil {
+		if err := rows.Scan(&r.ID, &r.Code, &r.Name, &r.IsBuiltin); err != nil {
 			rows.Close()
 			return nil, err
 		}

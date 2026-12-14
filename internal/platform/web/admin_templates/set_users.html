@@ -4,7 +4,7 @@
     <h1>操作员与权限</h1>
     <p class="muted">账套 {{.Set.Name}}（<span class="mono">{{.Set.DBName}}</span>）· 共 {{len .Users}} 个操作员</p>
   </div>
-  <a class="link push-right" href="/sets">← 账套列表</a>
+  <a class="link push-right" href="/sets/{{.Set.ID}}/roles">角色与权限 →</a>
 </div>
 
 {{if .Notice}}<div class="alert alert-ok">{{.Notice}}</div>{{end}}

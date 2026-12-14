@@ -30,7 +30,11 @@
         <td><span class="tag tag-{{.StatusClass}}">{{.StatusText}}</span></td>
         <td>{{if .Remark}}{{.Remark}}{{else}}<span class="muted">—</span>{{end}}</td>
         <td class="mono">{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
-        <td><a class="link" href="/sets/{{.ID}}/users">操作员与权限</a></td>
+        <td>
+          <a class="link" href="/sets/{{.ID}}/users">操作员</a>
+          <span class="muted">·</span>
+          <a class="link" href="/sets/{{.ID}}/roles">角色</a>
+        </td>
       </tr>
       {{end}}
     </tbody>
