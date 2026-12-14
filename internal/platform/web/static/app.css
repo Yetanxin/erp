@@ -524,6 +524,12 @@ body.auth {
   align-items: start;
 }
 
+.page-actions { display: flex; gap: 8px; align-items: center; }
+
+/* 整行可点：让"选中某个操作员"不用去点小链接 */
+.grid-click tbody tr { cursor: pointer; }
+.grid-click tbody tr.row-link:hover td { background: var(--brand-soft); }
+
 .split-left, .split-right { min-width: 0; }
 
 .grid tr.is-selected td { background: var(--brand-soft); }

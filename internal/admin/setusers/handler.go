@@ -107,8 +107,8 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	h.render(w, http.StatusOK, "set_users.html", p)
 }
 
-// SaveRoles 处理 POST /sets/{id}/users/{uid}/roles（整体替换角色）。
-func (h *Handler) SaveRoles(w http.ResponseWriter, r *http.Request) {
+// SaveRole 处理 POST /sets/{id}/users/{uid}/role（设置唯一角色）。
+func (h *Handler) SaveRole(w http.ResponseWriter, r *http.Request) {
 	set, db, ok := h.openSet(w, r)
 	if !ok {
 		return
@@ -118,19 +118,43 @@ func (h *Handler) SaveRoles(w http.ResponseWriter, r *http.Request) {
 	uid, _ := strconv.ParseInt(r.PathValue("uid"), 10, 64)
 	_ = r.ParseForm()
 
-	ids := make([]int64, 0, 4)
-	for _, raw := range r.PostForm["role_ids"] {
-		if id, err := strconv.ParseInt(raw, 10, 64); err == nil {
-			ids = append(ids, id)
+	roleID, _ := strconv.ParseInt(r.PostFormValue("role_id"), 10, 64)
+
+	// 防呆：把最后一个账套主管换成别的角色，这个账套就再没人能管理了。
+	// 这类"把自己锁在门外"的操作必须在服务端拦住，而不是只在界面上警告。
+	managerID, err := ManagerRoleID(r.Context(), db)
+	if err == nil && roleID != managerID {
+		if isMgr, _ := IsManager(r.Context(), db, uid); isMgr {
+			if n, cerr := CountManagers(r.Context(), db); cerr == nil && n <= 1 {
+				h.redirect(w, r, set.ID, uid, "err=lastmanager")
+				return
+			}
 		}
 	}
 
-	if err := SetUserRoles(r.Context(), db, uid, ids); err != nil {
+	if err := SetUserRole(r.Context(), db, uid, roleID); err != nil {
 		log.Printf("setusers: 保存角色失败 user=%d: %v", uid, err)
 		h.redirect(w, r, set.ID, uid, "err=save")
 		return
 	}
-	h.redirect(w, r, set.ID, uid, "ok=roles")
+	h.redirect(w, r, set.ID, uid, "ok=role")
+}
+
+// NewUserForm 处理 GET /sets/{id}/users/new（独立的新建页）。
+//
+// 拆成独立页面而不是塞进列表右侧：列表页的主任务是"选人 → 看他的权限"，
+// 混进一个创建表单会让两件事互相干扰。
+func (h *Handler) NewUserForm(w http.ResponseWriter, r *http.Request) {
+	set, db, ok := h.openSet(w, r)
+	if !ok {
+		return
+	}
+	defer db.Close()
+
+	h.render(w, http.StatusOK, "user_new.html", page{
+		Base: web.Base{Title: "新建操作员", User: web.UserFromContext(r.Context())},
+		Set:  set,
+	})
 }
 
 // Create 处理 POST /sets/{id}/users（新建操作员）。
@@ -223,7 +247,7 @@ func (h *Handler) openSet(w http.ResponseWriter, r *http.Request) (sysadmin.Acco
 
 func noticeText(code string) string {
 	switch code {
-	case "roles":
+	case "role":
 		return "角色已保存，该操作员的权限立即生效。"
 	case "created":
 		return "操作员已创建，请为它分配角色。"
@@ -239,6 +263,8 @@ func warnText(code string) string {
 		return "操作员编码已存在。"
 	case "input":
 		return "输入不合法：编码不能为空，密码至少 6 位。"
+	case "lastmanager":
+		return "不能修改：这是当前唯一的账套主管。请先把另一个操作员设为账套主管，再调整他。"
 	case "save":
 		return "保存失败，请查看服务端日志。"
 	}

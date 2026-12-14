@@ -40,6 +40,22 @@ func (u UserRow) IsRole() bool {
 	return false
 }
 
+// HasRole 表示该操作员是否已分配角色。
+//
+// 业务上**一人一角色**（表结构允许多行，但界面与保存逻辑只写一条）：
+// 多角色会让"他能看财务"的来源变成多个，审计时说不清。
+func (u UserRow) HasRole() bool {
+	return len(u.RoleCodes) > 0
+}
+
+// RoleCode 返回唯一角色编码（未分配时为空串）。
+func (u UserRow) RoleCode() string {
+	if len(u.RoleCodes) == 0 {
+		return ""
+	}
+	return u.RoleCodes[0]
+}
+
 // TypeText 对应参考图里的"用户类型"列。
 func (u UserRow) TypeText() string {
 	if u.IsRole() {
@@ -211,8 +227,10 @@ func Modules(ctx context.Context, db *sql.DB, userID int64) ([]ModuleGroup, erro
 	return groups, rows.Err()
 }
 
-// SetUserRoles 整体替换某用户的角色（先删后插，在一个事务里）。
-func SetUserRoles(ctx context.Context, db *sql.DB, userID int64, roleIDs []int64) error {
+// SetUserRole 设置某用户的**唯一**角色（roleID=0 表示不分配）。
+//
+// 先删后插保证"一人一角色"这条业务约束：即使历史上残留了多行，保存一次也会收敛成一行。
+func SetUserRole(ctx context.Context, db *sql.DB, userID, roleID int64) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("开启事务: %w", err)
@@ -222,9 +240,9 @@ func SetUserRoles(ctx context.Context, db *sql.DB, userID int64, roleIDs []int64
 	if _, err := tx.ExecContext(ctx, `DELETE FROM user_roles WHERE user_id = ?`, userID); err != nil {
 		return fmt.Errorf("清除原角色: %w", err)
 	}
-	for _, rid := range roleIDs {
+	if roleID > 0 {
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)`, userID, rid); err != nil {
+			`INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)`, userID, roleID); err != nil {
 			return fmt.Errorf("写入角色: %w", err)
 		}
 	}

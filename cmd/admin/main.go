@@ -72,8 +72,9 @@ func main() {
 
 	// 账套内操作员与角色
 	mux.Handle("GET /sets/{id}/users", protected(usersHandler.List))
+	mux.Handle("GET /sets/{id}/users/new", protected(usersHandler.NewUserForm))
 	mux.Handle("POST /sets/{id}/users", protected(usersHandler.Create))
-	mux.Handle("POST /sets/{id}/users/{uid}/roles", protected(usersHandler.SaveRoles))
+	mux.Handle("POST /sets/{id}/users/{uid}/role", protected(usersHandler.SaveRole))
 	mux.Handle("POST /sets/{id}/users/{uid}/password", protected(usersHandler.ResetPassword))
 
 	// 账套内角色与角色权限（角色是权限的唯一载体）

@@ -139,6 +139,30 @@ func SetRolePerms(ctx context.Context, db *sql.DB, roleID int64, permIDs []int64
 	return tx.Commit()
 }
 
+// IsManager 判断该用户当前是否是账套主管。
+func IsManager(ctx context.Context, db *sql.DB, userID int64) (bool, error) {
+	var n int
+	err := db.QueryRowContext(ctx, `
+		SELECT COUNT(*)
+		FROM user_roles ur
+		JOIN roles r ON r.id = ur.role_id
+		WHERE ur.user_id = ? AND r.code = 'manager'`, userID).Scan(&n)
+	if err != nil {
+		return false, fmt.Errorf("判断账套主管: %w", err)
+	}
+	return n > 0, nil
+}
+
+// ManagerRoleID 返回内置角色 manager 的 ID。
+func ManagerRoleID(ctx context.Context, db *sql.DB) (int64, error) {
+	var id int64
+	err := db.QueryRowContext(ctx, `SELECT id FROM roles WHERE code = 'manager'`).Scan(&id)
+	if err != nil {
+		return 0, fmt.Errorf("查询账套主管角色: %w", err)
+	}
+	return id, nil
+}
+
 // CountManagers 统计拥有 manager 角色的启用用户数。
 // 用于在"把账套主管权限清空"之前给出警告：清空后这个账套就没人能管了。
 func CountManagers(ctx context.Context, db *sql.DB) (int, error) {

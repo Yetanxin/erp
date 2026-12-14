@@ -90,9 +90,10 @@ DB_DSN=erp_a:密码@tcp(127.0.0.1:3306)/erp_setdemo?charset=utf8mb4&parseTime=tr
 | `POST /logout` | 退出 |
 | `GET /sets` | 账套列表 |
 | `GET /sets/new` / `POST /sets` | 新建账套（自动建库 + 迁移 + 建操作员） |
-| `GET /sets/{id}/users` | 账套内**操作员与权限**（左列表 + 右权限树） |
-| `POST /sets/{id}/users` | 新建操作员 |
-| `POST /sets/{id}/users/{uid}/roles` | 分配角色（整体替换） |
+| `GET /sets/{id}/users` | 账套内**操作员与权限**（左列表点选 → 右侧详情） |
+| `GET /sets/{id}/users/new` | 新建操作员（独立页） |
+| `POST /sets/{id}/users` | 提交新建 |
+| `POST /sets/{id}/users/{uid}/role` | 设置角色（**一人一角色**，单选；`role_id=0` 表示不分配） |
 | `POST /sets/{id}/users/{uid}/password` | 重置密码 |
 | `GET /sets/{id}/roles` | 角色列表 + 权限勾选编辑 |
 | `POST /sets/{id}/roles` | 新建角色 |
@@ -105,7 +106,8 @@ DB_DSN=erp_a:密码@tcp(127.0.0.1:3306)/erp_setdemo?charset=utf8mb4&parseTime=tr
 用户 ──(user_roles)── 角色 ──(role_permissions)── 功能点
 ```
 
-- **用户只挂角色，不单独授权**：任何权限都能追溯到唯一来源；
+- **一人一角色**（单选），用户不单独授权：任何权限都能追溯到唯一来源；
+- **防呆**：不允许把最后一个账套主管降级为别的角色（否则此账套再无人能管理），服务端拦截并提示；
 - 内置角色：`manager 账套主管`（8 项全选）、`operator 普通用户`（默认空），内置角色不可删除；
 - **角色可自建、权限可随时改**：管理端「账套 → 角色」里勾选功能点，保存后属于该角色的操作员立即生效（无需重新登录）。实测：新建 `finance_clerk 财务专员`（只勾财务三项）→ 该角色用户菜单只剩「应付账款 / 付款单」，访问 `/products`、`/purchase-orders`、`/inventory` 均 403；
 - 功能点 8 个，分组显示：基本信息（商品/供应商）、供应链（采购订单/入库/库存）、财务（应付/付款/核销）；

@@ -1,0 +1,37 @@
+{{define "content"}}
+<div class="page-head">
+  <div>
+    <h1>新建操作员</h1>
+    <p class="muted">账套 {{.Set.Name}} · 创建后在列表里为他分配一个角色</p>
+  </div>
+  <a class="link push-right" href="/sets/{{.Set.ID}}/users">← 返回列表</a>
+</div>
+
+{{if .Warn}}<div class="alert alert-err">{{.Warn}}</div>{{end}}
+
+<form class="form" method="post" action="/sets/{{.Set.ID}}/users" autocomplete="off">
+  <div class="row">
+    <div class="field">
+      <label for="username">操作员编码 <span class="req">*</span></label>
+      <input id="username" name="username" maxlength="32" autocomplete="off" spellcheck="false" placeholder="如 401">
+      <p class="hint">登录业务端时用它作为用户名，唯一。</p>
+    </div>
+    <div class="field">
+      <label for="display_name">操作员全名</label>
+      <input id="display_name" name="display_name" maxlength="64" autocomplete="off" placeholder="如 王莉">
+      <p class="hint">留空时用编码代替。</p>
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="password">初始密码 <span class="req">*</span></label>
+    <input id="password" name="password" type="password" autocomplete="new-password" placeholder="至少 6 位">
+    <p class="hint">创建后可以在这里或列表页重置。</p>
+  </div>
+
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary">创建操作员</button>
+    <a class="btn btn-ghost" href="/sets/{{.Set.ID}}/users">取消</a>
+  </div>
+</form>
+{{end}}
