@@ -151,31 +151,32 @@ go build -o bin/erp-server.exe ./cmd/server
 
 ## 一键启动（推荐）
 
-| 平台 | 脚本 | 行为 |
-|---|---|---|
-| Windows（本地开发） | `scripts\start-win.ps1` | 源码有变更则自动编译 → 后台启动 → 等 `/healthz` 通过 → 打开浏览器 |
-| Linux（systemd 部署） | `scripts/start-linux.sh` | 启动/重启服务 → 等 `/healthz` → 打印本机与局域网地址 |
+### Windows：**双击**（不用开命令行）
 
-```powershell
-# Windows
-.\scripts\start-win.ps1              # 启动并打开页面
-.\scripts\start-win.ps1 -NoBrowser   # 只启动
-.\scripts\start-win.ps1 -Stop        # 停止
-.\scripts\start-win.ps1 -Port 18080  # 指定端口
+| 文件 | 作用 |
+|---|---|
+| `scripts\start-win.cmd` | **双击即可**：首次自动编译 → 启动服务（独立最小化窗口）→ 等 `/healthz` 就绪 → 打开登录页 |
+| `scripts\stop-win.cmd` | **双击即可**：停止服务 |
 
-# 若被 ExecutionPolicy 拦住
-powershell -ExecutionPolicy Bypass -File .\scripts\start-win.ps1
-```
+- 服务跑在独立的 "ERP Server" 窗口里（最小化），窗口用 `Ctrl+F5` 刷新浏览器不影响；**关掉那个窗口即停止服务**。
+- 没就绪时脚本会自己报错并提示看哪个窗口，不会一闪而过。
+
+> `.ps1` **不要直接双击**：Windows 默认用记事本打开它，或窗口一闪就关（执行策略）。需要命令行用法时才用：
+> ```powershell
+> powershell -ExecutionPolicy Bypass -File .\scripts\start-win.ps1 -NoBrowser
+> powershell -ExecutionPolicy Bypass -File .\scripts\start-win.ps1 -Stop
+> ```
+
+### Linux（systemd 部署机）
 
 ```bash
-# Linux（部署机）
 sudo ./scripts/start-linux.sh            # 启动
 sudo ./scripts/start-linux.sh --restart  # 重启
 ./scripts/start-linux.sh --status        # 只查状态
 sudo ./scripts/start-linux.sh --stop     # 停止
 ```
 
-脚本会在启动后做健康检查（`/healthz` 返回 `ok` 才算成功），避免"进程起来了但数据库连不上"这种假成功。
+两个平台共同点：**启动成功后必须 `/healthz` 返回 ok**，避免"进程起来了但数据库连不上"的假成功。
 
 ## 验证
 
