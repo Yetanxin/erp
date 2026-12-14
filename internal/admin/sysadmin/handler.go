@@ -164,6 +164,17 @@ func (h *Handler) CreateSet(w http.ResponseWriter, r *http.Request) {
 			In:     in,
 			Errors: dup,
 		})
+	case errors.Is(err, ErrProvisionFailed):
+		// 具体原因可能是建库失败/迁移失败/赋角色失败，只写日志：
+		// 里面会带库名与 MySQL 错误，不适合直接回显给使用者。
+		log.Printf("sysadmin: 账套初始化失败 code=%s: %v", in.Code, err)
+		provErr := form.New()
+		provErr.Add("code", "账套创建失败（建库或初始化出错），请查看服务端日志")
+		h.renderForm(w, http.StatusInternalServerError, setFormPage{
+			Base:   web.Base{Title: "新建账套", User: web.UserFromContext(r.Context())},
+			In:     in,
+			Errors: provErr,
+		})
 	default:
 		log.Printf("sysadmin: 创建账套失败: %v", err)
 		http.Error(w, "创建失败，请稍后重试", http.StatusInternalServerError)

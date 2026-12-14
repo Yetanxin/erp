@@ -20,12 +20,23 @@ import (
 // 限制小写是为了让它能直接拼进库名（MySQL 库名在 Linux 上区分大小写）。
 var reSetCode = regexp.MustCompile(`^[a-z][a-z0-9_]{2,15}$`)
 
-type Service struct {
-	repo *Repo
+// SetProvisioner 是"把账套真正建出来"的能力，由 internal/admin/provision 实现。
+//
+// 用接口而不是直接依赖具体类型：sysadmin 只需要"建库/初始化/清理"三个动作，
+// 不该知道 DSN 怎么拼、SQL 文件在哪。
+type SetProvisioner interface {
+	CreateSet(ctx context.Context, dbName string) error
+	InitOperator(ctx context.Context, dbName, username, password, roleCode string) error
+	Drop(ctx context.Context, dbName string) error
 }
 
-func NewService(repo *Repo) *Service {
-	return &Service{repo: repo}
+type Service struct {
+	repo        *Repo
+	provisioner SetProvisioner
+}
+
+func NewService(repo *Repo, provisioner SetProvisioner) *Service {
+	return &Service{repo: repo, provisioner: provisioner}
 }
 
 // Login 校验管理员账号密码并签发会话。
@@ -78,13 +89,44 @@ func (s *Service) ListSets(ctx context.Context, limit int) ([]AccountSet, error)
 	return s.repo.ListSets(ctx, limit)
 }
 
-// CreateSet 校验并登记账套。
+// CreateSet 校验 → 建库 → 执行迁移 → 建操作员并赋角色 → 登记账套。
+//
+// 失败时必须清理：MySQL 的 DDL（CREATE DATABASE/TABLE）会隐式提交、无法回滚，
+// 不显式 Drop 就会留下"有表但没登记"的孤儿库，下次同编码再建会撞名。
 func (s *Service) CreateSet(ctx context.Context, in CreateSetInput) (int64, error) {
 	params, fieldErr := normalizeCreateSet(in)
 	if fieldErr != nil {
 		return 0, fieldErr
 	}
-	return s.repo.CreateSet(ctx, params)
+
+	// 先查重：建库是不可回滚的 DDL，能在建库之前拒绝就别建。
+	// 唯一索引仍然是最终防线（并发下两个请求可能同时通过这里的检查）。
+	exists, err := s.repo.SetExists(ctx, params.Code, params.DBName)
+	if err != nil {
+		return 0, err
+	}
+	if exists {
+		return 0, ErrCodeExists
+	}
+
+	if err := s.provisioner.CreateSet(ctx, params.DBName); err != nil {
+		return 0, fmt.Errorf("%w: %v", ErrProvisionFailed, err)
+	}
+
+	// 新库是空的，必须先有操作员才能登录业务端；角色用内置的「账套主管」。
+	if err := s.provisioner.InitOperator(ctx, params.DBName,
+		DefaultOperatorUsername, DefaultOperatorPassword, DefaultOperatorRole); err != nil {
+		_ = s.provisioner.Drop(ctx, params.DBName)
+		return 0, fmt.Errorf("%w: %v", ErrProvisionFailed, err)
+	}
+
+	id, err := s.repo.CreateSet(ctx, params)
+	if err != nil {
+		// 登记失败（并发撞名）→ 删掉刚建的库，避免留下孤儿
+		_ = s.provisioner.Drop(ctx, params.DBName)
+		return 0, err
+	}
+	return id, nil
 }
 
 // normalizeCreateSet 做格式校验与默认值处理。

@@ -31,6 +31,20 @@ var (
 
 	ErrCodeExists = errors.New("账套编码或库名已存在")
 	ErrNotFound   = errors.New("账套不存在")
+
+	// ErrProvisionFailed 表示"建库/初始化/赋角色"失败。
+	// 对外只给一句笼统提示，具体原因写日志（可能含库名、SQL 错误）。
+	ErrProvisionFailed = errors.New("账套初始化失败")
+)
+
+// 新账套自动创建的首个操作员。
+//
+// 为什么要自动建：一账套一库，新库是空的，没有账号就连业务端都登不进去。
+// 密码是固定演示值，交付时必须要求修改（README 有说明）。
+const (
+	DefaultOperatorUsername = "admin"
+	DefaultOperatorPassword = "admin123"
+	DefaultOperatorRole     = "manager" // 内置角色：账套主管（0009 迁移里预置）
 )
 
 // Admin 是管理端登录身份（不含密码哈希）。

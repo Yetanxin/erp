@@ -41,6 +41,6 @@
     <a class="btn btn-ghost" href="/sets">取消</a>
   </div>
 
-  <p class="hint">保存后只是登记。业务库的创建与初始化（迁移 + 默认角色 + 操作员账号）在下一步完成。</p>
+  <p class="hint">保存后会立即建库并初始化：执行账套库迁移、创建操作员 <strong>admin / admin123</strong>、赋予内置角色「账套主管」。建库失败会自动清理，不会留下半成品。</p>
 </form>
 {{end}}

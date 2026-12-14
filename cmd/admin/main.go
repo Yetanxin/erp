@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/Yetanxin/erp/internal/admin/provision"
 	"github.com/Yetanxin/erp/internal/admin/sysadmin"
 	"github.com/Yetanxin/erp/internal/platform/config"
 	"github.com/Yetanxin/erp/internal/platform/store"
@@ -44,7 +45,9 @@ func main() {
 	}
 
 	repo := sysadmin.NewRepo(db)
-	service := sysadmin.NewService(repo)
+	// 建账套需要"建库 + 跑迁移 + 初始化账号"，由 provision 包负责；
+	// 它用系统库 DSN 作模板，按账套库名生成新 DSN。
+	service := sysadmin.NewService(repo, provision.New(cfg.SysDSN))
 	handler := sysadmin.NewHandler(service, renderer)
 	mw := sysadmin.NewMiddleware(service)
 

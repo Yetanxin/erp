@@ -99,6 +99,17 @@ func (r *Repo) ListSets(ctx context.Context, limit int) ([]AccountSet, error) {
 	return items, nil
 }
 
+// SetExists 判断账套编码或库名是否已被占用（建库前快速失败用）。
+func (r *Repo) SetExists(ctx context.Context, code, dbName string) (bool, error) {
+	var n int
+	if err := r.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM account_sets WHERE code = ? OR db_name = ?`, code, dbName).
+		Scan(&n); err != nil {
+		return false, fmt.Errorf("查询账套是否已存在: %w", err)
+	}
+	return n > 0, nil
+}
+
 // CreateSet 登记账套。
 //
 // 唯一性由数据库的 uk_account_sets_code / uk_account_sets_db 保证，
