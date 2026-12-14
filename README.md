@@ -233,13 +233,25 @@ FLUSH PRIVILEGES;
 
 ### Windows：双击（三个脚本）
 
-| 脚本 | 起什么 | 窗口标题 | 打开 |
+| 脚本 | 起什么 | 窗口标题 | 是否自动打开页面 |
 |---|---|---|---|
-| `scripts\start-all.bat` | 同时起两个服务（各占一个窗口） | ERP Server / ERP SysAdmin | 启动器自身立即退出 |
-| `scripts\start-erp.bat` | 只起业务端 | `ERP Server :8080` | <http://127.0.0.1:8080/> |
-| `scripts\start-admin.bat` | 只起系统管理端 | `ERP SysAdmin :8081` | <http://127.0.0.1:8081/> |
+| `scripts\start-all.bat` | 同时起两个服务（各占一个窗口） | ERP Server / ERP SysAdmin | **不打开**，只打印两个地址 |
+| `scripts\start-erp.bat` | 只起业务端 | `ERP Server :8080` | 打开业务端登录页 |
+| `scripts\start-admin.bat` | 只起系统管理端 | `ERP SysAdmin :8081` | 打开管理端登录页 |
 
-行为一致：**双击 → 自动编译对应服务 → 在当前窗口前台运行 → 2 秒后打开页面 → 关掉窗口即停止**。
+行为一致：**双击 → 自动编译对应服务 → 在当前窗口前台运行 → 关掉窗口即停止**。
+`start-all` 会设 `NO_BROWSER=1` 再拉起两个子窗口，所以只起服务、不弹页面。
+
+## 两端的身份与隔离
+
+| 项 | 业务端 8080 | 系统管理端 8081 |
+|---|---|---|
+| 账号表 | 账套库 `users` | 系统库 `sys_admin` |
+| 会话表 | 账套库 `sessions` | 系统库 `sys_sessions` |
+| Cookie 名 | `erp_session` | `erp_sys_session` |
+| 页面标识 | 侧栏「业务端 :8080」+ 顶部「业务端 · 账套 `<库名>`」 | 侧栏「系统管理」+ 顶部「系统管理端 :8081」 |
+
+实测交叉访问（同浏览器携带对方 cookie）：业务端 cookie 访问 `/sets` → 303 回管理端登录页；管理端 cookie 访问 `/products` → 303 回业务端登录页。**两套登录互不通用。**
 
 - 已运行时再双击：不重复启动，直接打开页面
 - 编译失败/端口被占：窗口停住显示原因（不会一闪而过）

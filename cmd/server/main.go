@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/Yetanxin/erp/internal/domain/auth"
+	"github.com/go-sql-driver/mysql"
+
 	"github.com/Yetanxin/erp/internal/platform/config"
 	"github.com/Yetanxin/erp/internal/domain/finance"
 	"github.com/Yetanxin/erp/internal/domain/inventory"
@@ -47,7 +49,14 @@ func main() {
 
 	// 3) 加载模板。放在启动阶段而不是每次请求解析，原因有两个：
 	//    一是避免重复解析开销，二是模板写错时进程起不来，问题暴露在部署时而不是用户点击时。
-	renderer, err := web.NewRenderer()
+	//
+	// 账套名取自 DSN 的库名（一账套一库），显示在页面顶部：
+	// 让使用者一眼看出"我现在在哪个账套里操作"，避免改配置后搞混数据。
+	setName := ""
+	if dsnCfg, err := mysql.ParseDSN(cfg.DSN); err == nil {
+		setName = dsnCfg.DBName
+	}
+	renderer, err := web.NewRenderer(setName)
 	if err != nil {
 		log.Fatalf("初始化模板失败: %v", err)
 	}

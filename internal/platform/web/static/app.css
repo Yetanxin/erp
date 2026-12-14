@@ -89,9 +89,18 @@ code, .mono {
 }
 
 .brand-text {
+  display: flex;
+  flex-direction: column;
   color: var(--sidebar-ink-strong);
   font-weight: 600;
   font-size: 14px;
+  line-height: 1.25;
+}
+
+.brand-sub {
+  font-size: 11px;
+  font-weight: 400;
+  color: #64748b;
 }
 
 .nav { flex: 1; overflow-y: auto; }
@@ -489,6 +498,13 @@ body.auth {
 
 .auth-wrap { width: 100%; max-width: 380px; padding: 24px; }
 .auth-wrap h1 { font-size: 19px; margin-bottom: 4px; text-align: center; }
+
+.auth-wrap .sub {
+  margin: 0 0 20px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
 
 .login-wrap { width: 100%; }
 .login-form { max-width: none; }

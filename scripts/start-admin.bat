@@ -30,7 +30,7 @@ if "%ERP_NO_RUN%"=="1" (
   exit /b 0
 )
 
-start "" /b powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Seconds 2; Start-Process 'http://127.0.0.1:%PORT%/'"
+if not "%NO_BROWSER%"=="1" start "" /b powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Seconds 2; Start-Process 'http://127.0.0.1:%PORT%/'"
 
 echo.
 echo   SysAdmin : http://127.0.0.1:%PORT%/    sysadmin / sys123456
@@ -45,7 +45,7 @@ exit /b 0
 
 :running
 echo Already running: http://127.0.0.1:%PORT%/
-start "" "http://127.0.0.1:%PORT%/"
+if not "%NO_BROWSER%"=="1" start "" "http://127.0.0.1:%PORT%/"
 timeout /t 2 >nul
 exit /b 0
 

@@ -12,7 +12,7 @@
 <aside class="sidebar">
   <a class="brand" href="/products">
     <span class="brand-mark">ERP</span>
-    <span class="brand-text">进销存系统</span>
+    <span class="brand-text">进销存系统<span class="brand-sub">业务端 :8080</span></span>
   </a>
 
   <nav class="nav">
@@ -42,7 +42,7 @@
 <div class="main">
   <header class="topbar">
     <nav class="crumbs"><span>{{.Title}}</span></nav>
-    <span class="topbar-user">{{.User.Username}}</span>
+    <span class="topbar-user">业务端 · 账套 <strong>{{setName}}</strong> · {{.User.Username}}</span>
   </header>
   <main class="content">
     {{template "content" .}}
