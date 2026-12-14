@@ -33,6 +33,26 @@
 3. 创建操作员 `admin / admin123` 并赋予内置角色「账套主管」
 4. 写入 `erp_sys.account_sets` 登记
 
+### 已有老库接入（手工建过库、没走"新建账套"的）
+
+手工建的账套库会缺三样，必须补齐，否则表现为"登录后没有任何菜单 / 全 403 / 管理端看不到这个账套"：
+
+1. **系统库登记**（否则管理端账套列表里没有它）；
+2. **账套库迁移全量执行**（尤其 `0009`，否则连 `roles` / `permissions` 表都没有）；
+3. **给管理员赋 `manager` 角色**（否则登录成功但权限集为空）。
+
+```sql
+-- ① 系统库
+INSERT INTO account_sets (code, name, db_name, remark, status)
+VALUES ('set01', '默认账套', 'erp', '手工建的老库补充登记', 1);
+
+-- ② 账套库
+INSERT INTO user_roles (user_id, role_id)
+SELECT u.id, r.id FROM users u JOIN roles r ON r.code = 'manager' WHERE u.username = 'admin';
+```
+
+权限是每次请求现查的，**不需要重启服务**，刷新页面即生效。
+
 **切换账套**（V1.0 用配置切换）：把 `.env` 的 `DB_DSN` 库名改成目标账套，重启业务端即可。
 
 ```ini
