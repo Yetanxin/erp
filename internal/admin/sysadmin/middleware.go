@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strconv"
 
 	"github.com/Yetanxin/erp/internal/platform/web"
 )
@@ -37,10 +38,24 @@ func (m *Middleware) RequireAdmin(next http.Handler) http.Handler {
 			return
 		}
 
+		// 侧栏"当前账套"二级入口：从 cookie 读出最近进入的账套。
+		// 只影响导航显示，不参与授权；cookie 里的 id 查不到就当没有。
+		var setID int64
+		var setName string
+		if c, err := r.Cookie(AdminSetCookie); err == nil && c.Value != "" {
+			if v, perr := strconv.ParseInt(c.Value, 10, 64); perr == nil && v > 0 {
+				if s, serr := m.service.repo.GetSet(r.Context(), v); serr == nil {
+					setID, setName = s.ID, s.Name
+				}
+			}
+		}
+
 		ctx := web.WithUser(r.Context(), &web.CurrentUser{
 			ID:          admin.ID,
 			Username:    admin.Username,
 			DisplayName: admin.DisplayName,
+			SetID:       setID,
+			SetName:     setName,
 		})
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})

@@ -109,6 +109,7 @@
       <div class="field">
         <label for="newpw">新密码 <span class="req">*</span></label>
         <input id="newpw" name="password" type="password" autocomplete="new-password" placeholder="至少 6 位">
+        <p class="hint">只对账套「{{.Set.Name}}」的该操作员生效：登录业务端时要选同一个账套；重置后他的旧会话立即失效。</p>
       </div>
       <div class="form-actions">
         <button type="submit" class="btn btn-ghost">重置密码</button>

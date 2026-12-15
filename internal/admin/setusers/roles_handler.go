@@ -24,6 +24,9 @@ type rolesPage struct {
 // Roles 处理 GET /sets/{id}/roles（角色列表 + 权限编辑）。
 func (h *Handler) Roles(w http.ResponseWriter, r *http.Request) {
 	set, db, ok := h.openSet(w, r)
+	if ok {
+		r = withSetUser(r, set)
+	}
 	if !ok {
 		return
 	}
@@ -85,6 +88,9 @@ func (h *Handler) Roles(w http.ResponseWriter, r *http.Request) {
 // CreateRole 处理 POST /sets/{id}/roles。
 func (h *Handler) CreateRole(w http.ResponseWriter, r *http.Request) {
 	set, db, ok := h.openSet(w, r)
+	if ok {
+		r = withSetUser(r, set)
+	}
 	if !ok {
 		return
 	}
@@ -109,6 +115,9 @@ func (h *Handler) CreateRole(w http.ResponseWriter, r *http.Request) {
 // SaveRolePerms 处理 POST /sets/{id}/roles/{rid}/perms。
 func (h *Handler) SaveRolePerms(w http.ResponseWriter, r *http.Request) {
 	set, db, ok := h.openSet(w, r)
+	if ok {
+		r = withSetUser(r, set)
+	}
 	if !ok {
 		return
 	}

@@ -19,6 +19,8 @@ type CurrentUser struct {
 	// SetDB / SetName 是本次会话所在的账套（一账套一库，SetDB 即库名）。
 	SetDB   string
 	SetName string
+	// SetID 是管理端"当前在管理哪个账套"（来自 cookie，用于侧栏二级导航）。
+	SetID int64
 
 	// Perms 是该用户拥有的功能点码集合（来自"用户→角色→功能点"）。
 	// 放在 CurrentUser 上而不是 Base 上，是因为 handler 已经习惯写

@@ -18,6 +18,12 @@
   <nav class="nav">
     <p class="nav-group">平台</p>
     <a class="nav-link" href="/sets">账套管理</a>
+
+    {{if .User.SetID}}
+    <p class="nav-group">账套 · {{.User.SetName}}</p>
+    <a class="nav-link" href="/sets/{{.User.SetID}}/users">操作员与权限</a>
+    <a class="nav-link" href="/sets/{{.User.SetID}}/roles">角色与权限</a>
+    {{end}}
   </nav>
 
   <div class="sidebar-foot">

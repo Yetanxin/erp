@@ -39,6 +39,9 @@ type page struct {
 // List 处理 GET /sets/{id}/users。
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	set, db, ok := h.openSet(w, r)
+	if ok {
+		r = withSetUser(r, set)
+	}
 	if !ok {
 		return
 	}
@@ -110,6 +113,9 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 // SaveRole 处理 POST /sets/{id}/users/{uid}/role（设置唯一角色）。
 func (h *Handler) SaveRole(w http.ResponseWriter, r *http.Request) {
 	set, db, ok := h.openSet(w, r)
+	if ok {
+		r = withSetUser(r, set)
+	}
 	if !ok {
 		return
 	}
@@ -146,6 +152,9 @@ func (h *Handler) SaveRole(w http.ResponseWriter, r *http.Request) {
 // 混进一个创建表单会让两件事互相干扰。
 func (h *Handler) NewUserForm(w http.ResponseWriter, r *http.Request) {
 	set, db, ok := h.openSet(w, r)
+	if ok {
+		r = withSetUser(r, set)
+	}
 	if !ok {
 		return
 	}
@@ -160,6 +169,9 @@ func (h *Handler) NewUserForm(w http.ResponseWriter, r *http.Request) {
 // Create 处理 POST /sets/{id}/users（新建操作员）。
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	set, db, ok := h.openSet(w, r)
+	if ok {
+		r = withSetUser(r, set)
+	}
 	if !ok {
 		return
 	}
@@ -194,6 +206,9 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 // ResetPassword 处理 POST /sets/{id}/users/{uid}/password。
 func (h *Handler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 	set, db, ok := h.openSet(w, r)
+	if ok {
+		r = withSetUser(r, set)
+	}
 	if !ok {
 		return
 	}
@@ -242,6 +257,16 @@ func (h *Handler) openSet(w http.ResponseWriter, r *http.Request) (sysadmin.Acco
 		http.Error(w, "连接账套库失败", http.StatusBadGateway)
 		return sysadmin.AccountSet{}, nil, false
 	}
+
+	// 记住"最近进入的账套"，管理端侧栏据此显示该账套的二级入口。
+	http.SetCookie(w, &http.Cookie{
+		Name:     sysadmin.AdminSetCookie,
+		Value:    strconv.FormatInt(set.ID, 10),
+		Path:     "/",
+		MaxAge:   7 * 24 * 3600,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+	})
 	return set, db, true
 }
 

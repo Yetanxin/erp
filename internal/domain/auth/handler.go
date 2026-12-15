@@ -79,6 +79,11 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 			log.Printf("auth: 登录处理失败: %v", err)
 			msg = "登录失败，请稍后重试"
 		}
+		// 账号是按账套隔离的：改了 A 账套的密码却选 B 账套登录就会失败。
+		// 直接告诉用户"你刚才选的是哪个账套"，否则这种失败完全无法自查。
+		if set != "" {
+			msg = msg + "（账套：" + set + "）"
+		}
 		sets, _ := h.service.Sets(r.Context())
 		h.render(w, http.StatusUnauthorized, loginPage{
 			Base:        web.Base{Title: "登录"},

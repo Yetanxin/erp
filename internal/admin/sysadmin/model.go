@@ -19,6 +19,11 @@ const (
 	// 两个服务端口不同、路径不同，但同域下同名 cookie 会互相覆盖。
 	SessionCookieName = "erp_sys_session"
 
+	// AdminSetCookie 记住"管理员最近进入的是哪个账套"，
+	// 用于侧栏显示该账套的二级入口（操作员 / 角色）。
+	// 它只影响导航显示，不参与任何权限判断。
+	AdminSetCookie = "erp_admin_set"
+
 	// SessionTTL 管理端会话更短：它的操作（建账套）影响面更大。
 	SessionTTL = 8 * time.Hour
 )
