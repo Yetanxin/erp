@@ -1,134 +1,195 @@
 {{define "content"}}
-<div class="page-head">
-  <div>
-    <h1>操作员与权限</h1>
-    <p class="muted">账套 {{.Set.Name}}（<span class="mono">{{.Set.DBName}}</span>）· 共 {{len .Users}} 个操作员 · 一人一角色</p>
+<header class="page-header">
+  <div class="page-header-main">
+    <h1 class="page-title">操作员与权限</h1>
+    <p class="page-desc">账套 {{.Set.Name}}（<span class="mono">{{.Set.DBName}}</span>）· 共 {{len .Users}} 个操作员 · 一人一角色，权限来自角色。</p>
   </div>
-  <div class="push-right page-actions">
-    <a class="btn btn-primary" href="/sets/{{.Set.ID}}/users/new">＋ 新建操作员</a>
-    <a class="btn btn-ghost" href="/sets/{{.Set.ID}}/roles">角色与权限</a>
+  <div class="page-actions">
+    <a class="back-link" href="/sets">
+      <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg>返回账套列表
+    </a>
+    <a class="btn btn-secondary" href="/sets/{{.Set.ID}}/roles">角色与权限</a>
+    <a class="btn btn-primary" href="/sets/{{.Set.ID}}/users/new">
+      <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>新建操作员
+    </a>
   </div>
+</header>
+
+{{if .Notice}}
+<div class="alert alert-ok">
+  <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>
+  <span>{{.Notice}}</span>
 </div>
+{{end}}
+{{if .Warn}}
+<div class="alert alert-err">
+  <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>
+  <span>{{.Warn}}</span>
+</div>
+{{end}}
 
-{{if .Notice}}<div class="alert alert-ok">{{.Notice}}</div>{{end}}
-{{if .Warn}}<div class="alert alert-err">{{.Warn}}</div>{{end}}
-
-<div class="split">
-  <section class="split-left">
+<div class="split split-master">
+  <section>
     {{if .Users}}
-    <div class="table-wrap">
-      <table class="grid grid-click">
-        <thead>
-          <tr>
-            <th>操作员编码</th>
-            <th>操作员全名</th>
-            <th>角色</th>
-            <th>状态</th>
-          </tr>
-        </thead>
-        <tbody>
-          {{range .Users}}
-          <tr class="row-link {{if and $.Selected (eq $.Selected.ID .ID)}}is-selected{{end}}"
-              data-href="/sets/{{$.Set.ID}}/users?user={{.ID}}">
-            <td class="mono">{{.Username}}</td>
-            <td>{{.DisplayName}}</td>
-            <td>{{if .RoleNames}}{{.RoleNames}}{{else}}<span class="muted">未分配</span>{{end}}</td>
-            <td><span class="tag tag-{{.StatusClass}}">{{.StatusText}}</span></td>
-          </tr>
-          {{end}}
-        </tbody>
-      </table>
+    <div class="card table-card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg>操作员列表</h2>
+          <p class="card-sub">共 {{len .Users}} 个操作员</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="grid grid-click grid-compact">
+          <thead>
+            <tr>
+              <th>操作员</th>
+              <th>角色</th>
+              <th>状态</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range .Users}}
+            <tr class="row-link {{if and $.Selected (eq $.Selected.ID .ID)}}is-selected{{end}}"
+                data-href="/sets/{{$.Set.ID}}/users?user={{.ID}}">
+              <td>
+                <div class="strong">{{.DisplayName}}</div>
+                <div class="muted mono">{{.Username}}</div>
+              </td>
+              <td>
+                {{if .RoleNames}}{{.RoleNames}}{{else}}<span class="tag tag-off">未分配</span>{{end}}
+              </td>
+              <td><span class="tag tag-{{.StatusClass}}">{{.StatusText}}</span></td>
+              <td class="num muted"><svg class="icon" style="width:15px;height:15px" aria-hidden="true"><use href="#i-chevron-right"></use></svg></td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+      <p class="card-note">点击任意一行，在右侧查看并调整该操作员的角色与密码。</p>
     </div>
-    <p class="hint">点击任意一行，在右侧查看并调整该操作员的角色。</p>
     {{else}}
-    <div class="empty">
-      <div class="empty-icon">＋</div>
-      <p>还没有操作员</p>
-      <p class="muted">新建后会出现在这里，再给他分配角色。</p>
-      <a class="btn btn-primary" href="/sets/{{.Set.ID}}/users/new">新建第一个操作员</a>
+    <div class="card">
+      <div class="empty-state">
+        <div class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg></div>
+        <h2 class="empty-title">还没有操作员</h2>
+        <p class="empty-desc">新建操作员后，在右侧为它分配角色；角色决定能看到的菜单与可访问的接口。</p>
+        <div class="empty-actions">
+          <a class="btn btn-primary" href="/sets/{{.Set.ID}}/users/new">
+            <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>新建第一个操作员
+          </a>
+        </div>
+      </div>
     </div>
     {{end}}
   </section>
 
-  <section class="split-right">
+  <section>
     {{if .Selected}}
-    <div class="card">
-      <dl class="kv">
-        <dt>操作员</dt>
-        <dd><span class="mono">{{.Selected.Username}}</span> · {{.Selected.DisplayName}}</dd>
-        <dt>状态</dt>
-        <dd><span class="tag tag-{{.Selected.StatusClass}}">{{.Selected.StatusText}}</span></dd>
-        <dt>当前角色</dt>
-        <dd>{{if .Selected.RoleNames}}{{.Selected.RoleNames}}{{else}}<span class="muted">未分配（无法访问任何模块）</span>{{end}}</dd>
-      </dl>
+    <div class="card card-pad profile-card">
+      <span class="avatar avatar-lg" aria-hidden="true"><svg class="icon"><use href="#i-user"></use></svg></span>
+      <div class="profile-main">
+        <div class="profile-name">
+          {{.Selected.DisplayName}}
+          <span class="tag tag-{{.Selected.StatusClass}}">{{.Selected.StatusText}}</span>
+        </div>
+        <div class="profile-sub">操作员编码 <span class="mono">{{.Selected.Username}}</span> · 当前角色：{{if .Selected.RoleNames}}{{.Selected.RoleNames}}{{else}}<span class="muted">未分配</span>{{end}}</div>
+      </div>
     </div>
 
+    <h2 class="section-head">
+      <span class="section-title">设置角色</span>
+      <span class="section-sub">保存后立即生效，无需重新登录</span>
+    </h2>
     <form method="post" action="/sets/{{.Set.ID}}/users/{{.Selected.ID}}/role" autocomplete="off">
-      <h2 class="sub-head">设置角色</h2>
-      <div class="card">
-        <label class="check">
-          <input type="radio" name="role_id" value="0" {{if not .Selected.HasRole}}checked{{end}}>
-          <span>不分配角色 <span class="muted">（登录后只能看到 403）</span></span>
-        </label>
-        {{range .Roles}}
-        <label class="check">
-          <input type="radio" name="role_id" value="{{.ID}}" {{if eq $.Selected.RoleCode .Code}}checked{{end}}>
-          <span>{{.Name}} <span class="muted">（{{len .Perms}} 项权限）</span></span>
-        </label>
-        {{end}}
-      </div>
-      <div class="form-actions">
-        <button type="submit" class="btn btn-primary">保存角色</button>
-        <span class="muted">保存后立即生效，无需重新登录</span>
-      </div>
-    </form>
-
-    <h2 class="sub-head">该操作员能访问的模块（只读）</h2>
-    <div class="card">
-      {{if .Selected.HasRole}}
-        {{range .Modules}}
-        <div class="perm-group">
-          <div class="perm-title">{{.Title}}</div>
-          {{range .Items}}
-          <label class="check check-ro">
-            <input type="checkbox" disabled {{if .Checked}}checked{{end}}>
-            <span>{{.Name}}</span>
+      <div class="card card-pad">
+        <div class="role-options">
+          <label class="role-option">
+            <input type="radio" name="role_id" value="0" {{if not .Selected.HasRole}}checked{{end}}>
+            <span>
+              <span class="role-option-title">不分配角色</span>
+              <span class="role-option-desc">登录后没有任何模块权限，访问业务页面会看到 403 提示。</span>
+            </span>
+          </label>
+          {{range .Roles}}
+          <label class="role-option">
+            <input type="radio" name="role_id" value="{{.ID}}" {{if eq $.Selected.RoleCode .Code}}checked{{end}}>
+            <span>
+              <span class="role-option-title">{{.Name}} {{if .IsBuiltin}}<span class="pill pill-brand">内置</span>{{else}}<span class="pill">自定义</span>{{end}}</span>
+              <span class="role-option-desc">拥有 {{len .Perms}} 项功能权限</span>
+            </span>
           </label>
           {{end}}
         </div>
-        {{end}}
-        <p class="hint">来自角色「{{.Selected.RoleNames}}」，个人不能单独开关——要调整就改角色：
-          <a href="/sets/{{.Set.ID}}/roles" class="link">角色与权限 →</a></p>
+        <div class="card-actions">
+          <button type="submit" class="btn btn-primary">保存角色</button>
+          <span class="muted">不能修改当前唯一的账套主管；如需调整，请先把另一位操作员设为账套主管。</span>
+        </div>
+      </div>
+    </form>
+
+    <h2 class="section-head">
+      <span class="section-title">该操作员能访问的模块</span>
+      <span class="section-sub">只读，跟随角色权限</span>
+    </h2>
+    <div class="card card-pad">
+      {{if .Selected.HasRole}}
+        <div class="perm-list">
+          {{range .Modules}}
+          <div class="perm-group">
+            <div class="perm-group-head">
+              <div class="perm-title">{{.Title}}</div>
+            </div>
+            <div class="perm-items">
+              {{range .Items}}
+              <label class="check check-ro">
+                <input type="checkbox" disabled {{if .Checked}}checked{{end}}>
+                <span>{{.Name}}</span>
+              </label>
+              {{end}}
+            </div>
+          </div>
+          {{end}}
+        </div>
+        <p class="hint">以上权限来自角色「{{.Selected.RoleNames}}」，个人不能单独开关——要调整请到
+          <a href="/sets/{{.Set.ID}}/roles" class="link">角色与权限 →</a>
+        </p>
       {{else}}
         <p class="muted">未分配角色，因此没有任何模块权限。</p>
       {{end}}
     </div>
 
-    <h2 class="sub-head">重置密码</h2>
-    <form class="form" method="post" action="/sets/{{.Set.ID}}/users/{{.Selected.ID}}/password" autocomplete="off">
-      <div class="field">
-        <label for="newpw">新密码 <span class="req">*</span></label>
-        <input id="newpw" name="password" type="password" autocomplete="new-password" placeholder="至少 6 位">
-        <p class="hint">只对账套「{{.Set.Name}}」的该操作员生效：登录业务端时要选同一个账套；重置后他的旧会话立即失效。</p>
-      </div>
-      <div class="form-actions">
-        <button type="submit" class="btn btn-ghost">重置密码</button>
+    <h2 class="section-head">
+      <span class="section-title">重置密码</span>
+      <span class="section-sub">重置后旧会话立即失效</span>
+    </h2>
+    <form method="post" action="/sets/{{.Set.ID}}/users/{{.Selected.ID}}/password" autocomplete="off"
+          data-confirm-title="重置密码"
+          data-confirm="确认重置操作员「{{.Selected.DisplayName}}」的登录密码？重置后其旧会话会立即失效。"
+          data-confirm-ok="确认重置" data-confirm-danger="1">
+      <div class="card card-pad">
+        <div class="field">
+          <label for="newpw">新密码 <span class="req">*</span></label>
+          <div class="input-wrap">
+            <input id="newpw" name="password" type="password" autocomplete="new-password" placeholder="至少 6 位">
+            <button type="button" class="input-action" data-toggle-password aria-pressed="false">显示</button>
+          </div>
+          <p class="hint">只对账套「{{.Set.Name}}」的该操作员生效：登录业务端时要选同一个账套；重置后他的旧会话立即失效。</p>
+        </div>
+        <div class="card-actions">
+          <button type="submit" class="btn btn-secondary">重置密码</button>
+        </div>
       </div>
     </form>
     {{else}}
-    <div class="empty">
-      <div class="empty-icon">☰</div>
-      <p>请在左侧选择一个操作员</p>
-      <p class="muted">选中后这里会显示他的角色与可访问模块。</p>
+    <div class="card">
+      <div class="empty-state">
+        <div class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg></div>
+        <h2 class="empty-title">请在左侧选择一个操作员</h2>
+        <p class="empty-desc">选中后这里会显示他的角色、可访问模块与密码重置入口。</p>
+      </div>
     </div>
     {{end}}
   </section>
 </div>
-
-<script>
-  // 整行可点：让"选中某人"不用非得点小小的链接。
-  document.querySelectorAll('tr.row-link').forEach(function (tr) {
-    tr.addEventListener('click', function () { location.href = tr.dataset.href; });
-  });
-</script>
 {{end}}

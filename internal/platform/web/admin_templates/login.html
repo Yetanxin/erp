@@ -1,28 +1,54 @@
 {{define "content"}}
-<h1>ERP 系统管理</h1>
-<p class="sub">系统管理员登录 · 建账套与平台配置</p>
+<div class="auth-panel">
+  <section class="auth-side">
+    <div>
+      <div class="auth-brand">
+        <span class="brand-mark" style="background:linear-gradient(135deg,#0ea5e9,#2563eb 60%,#4338ca)">SYS</span>
+        <span>ERP 系统管理</span>
+      </div>
+      <h2 style="margin-top:28px">一个入口，管理平台与<br>每个账套的访问权限</h2>
+      <p>创建账套会自动建库、迁移表结构并初始化管理员账号，账套之间的数据物理隔离。</p>
+    </div>
+    <ul class="auth-features">
+      <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>账套独立建库，互不影响、可分别备份</span></li>
+      <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>操作员与角色按账套维护，一人一角色</span></li>
+      <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>权限修改后立即生效，无需重新登录</span></li>
+    </ul>
+  </section>
 
-{{if .Error}}
-<div class="alert alert-err">{{.Error}}</div>
-{{end}}
+  <section class="auth-card">
+    <h1>系统管理登录</h1>
+    <p class="sub">系统管理员账号 · 会话有效期 8 小时</p>
 
-<form class="form login-form" method="post" action="/login" novalidate>
-  <div class="field">
-    <label for="username">管理员账号</label>
-    <input id="username" name="username" value="{{.Username}}" autocomplete="username" autofocus>
-  </div>
+    {{if .Error}}
+    <div class="alert alert-err">
+      <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>
+      <span>{{.Error}}</span>
+    </div>
+    {{end}}
 
-  <div class="field">
-    <label for="password">密码</label>
-    <input id="password" name="password" type="password" autocomplete="current-password">
-  </div>
+    <form class="auth-form" method="post" action="/login" novalidate autocomplete="off">
+      <div class="field">
+        <label for="username">管理员账号</label>
+        <input id="username" name="username" value="{{.Username}}" autocomplete="username" autofocus placeholder="请输入管理员账号">
+      </div>
 
-  <div class="form-actions">
-    <button type="submit" class="btn btn-primary">登录</button>
-    <span class="muted">会话 8 小时</span>
-  </div>
+      <div class="field">
+        <label for="password">密码</label>
+        <div class="input-wrap">
+          <input id="password" name="password" type="password" autocomplete="current-password" placeholder="请输入密码">
+          <button type="button" class="input-action" data-toggle-password aria-pressed="false">显示</button>
+        </div>
+      </div>
 
-  <p class="hint">演示账号：sysadmin / sys123456（正式部署请立即修改）</p>
-  <p class="hint">此入口只做平台管理，业务单据请到业务端 8080 用操作员账号登录。</p>
-</form>
+      <button type="submit" class="btn btn-primary btn-block">登录</button>
+    </form>
+
+    <div class="demo-box">
+      <span>演示账号：<code>sysadmin</code> / <code>sys123456</code></span>
+      <button type="button" class="demo-fill" data-demo-user="sysadmin" data-demo-pass="sys123456">一键填入</button>
+    </div>
+    <p class="auth-note">此入口只做平台管理；业务单据请到业务端 <strong>:8080</strong> 用操作员账号登录。</p>
+  </section>
+</div>
 {{end}}

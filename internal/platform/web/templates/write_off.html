@@ -1,70 +1,146 @@
 {{define "content"}}
-<div class="page-head">
-  <h1>核销付款 <span class="mono">{{.Payment.PaymentNo}}</span></h1>
-  <a class="link push-right" href="/payments">← 付款单列表</a>
-</div>
+<header class="page-header">
+  <div class="page-header-main">
+    <h1 class="page-title">核销付款 <span class="doc-no">{{.Payment.PaymentNo}}</span></h1>
+    <p class="page-desc">把这笔付款分配到该供应商的未结应付单；提交后会同时更新应付单未结金额与付款单未核销余额。</p>
+  </div>
+  <div class="page-actions">
+    <a class="back-link" href="/payments">
+      <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg>返回付款单列表
+    </a>
+  </div>
+</header>
 
 {{if .Message}}
-<div class="alert alert-err">{{.Message}}</div>
+<div class="alert alert-err">
+  <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>
+  <span>{{.Message}}</span>
+</div>
 {{end}}
 
-<div class="card">
-  <dl class="kv">
-    <dt>供应商</dt>
-    <dd>{{.Payment.SupplierName}}</dd>
-    <dt>付款金额</dt>
-    <dd class="num-strong">{{.Payment.Amount}}</dd>
-    <dt>已核销</dt>
-    <dd>{{.Payment.SettledAmount}}</dd>
-    <dt>可核销余额</dt>
-    <dd class="num-strong">{{.Payment.Unsettled}}</dd>
-    <dt>付款日期</dt>
-    <dd class="mono">{{.Payment.PaidAt.Format "2006-01-02"}}（{{.Payment.Method}}）</dd>
-  </dl>
-</div>
+<section class="card card-pad" style="margin-bottom:18px">
+  <div class="meta-grid">
+    <div class="meta-item">
+      <span class="meta-label">供应商</span>
+      <span class="meta-value">{{.Payment.SupplierName}}</span>
+    </div>
+    <div class="meta-item">
+      <span class="meta-label">付款金额</span>
+      <span class="meta-value">{{.Payment.Amount}}</span>
+    </div>
+    <div class="meta-item">
+      <span class="meta-label">已核销</span>
+      <span class="meta-value">{{.Payment.SettledAmount}}</span>
+    </div>
+    <div class="meta-item">
+      <span class="meta-label">可核销余额</span>
+      <span class="meta-value amount">{{.Payment.Unsettled}}</span>
+    </div>
+    <div class="meta-item meta-span-2">
+      <span class="meta-label">付款日期与方式</span>
+      <span class="meta-value">{{.Payment.PaidAt.Format "2006-01-02"}} · {{.Payment.Method}}</span>
+    </div>
+  </div>
+</section>
 
 {{if .Payables}}
-<form class="form form-wide" method="post" action="/payments/{{.Payment.ID}}/write-off" novalidate autocomplete="off">
-  <h2 class="sub-head">该供应商的未结应付</h2>
+<form class="form-card" id="writeoff-form" method="post" action="/payments/{{.Payment.ID}}/write-off" novalidate autocomplete="off"
+      data-unsettled="{{.Payment.Unsettled}}"
+      data-confirm-title="确认核销"
+      data-confirm="确认按当前填写的金额进行核销？操作会同时更新应付单与付款单余额，且不可撤销。"
+      data-confirm-ok="确认核销">
+  <div class="form-body">
+    <section class="form-section">
+      <div class="form-section-head">
+        <h2 class="form-section-title">该供应商的未结应付</h2>
+        <p class="form-section-desc">留空的应付单本次不核销；可点「全额」填入该单未结金额，或使用「自动分配」按顺序冲抵。</p>
+      </div>
 
-  <table class="grid grid-form">
-    <thead>
-      <tr>
-        <th>应付单号</th>
-        <th>来源入库单</th>
-        <th class="num">应付金额</th>
-        <th class="num">已核销</th>
-        <th class="num">未结金额</th>
-        <th style="width:18%">本次核销</th>
-      </tr>
-    </thead>
-    <tbody>
-      {{range .Payables}}
-      <tr>
-        <td class="mono">{{.PayableNo}}</td>
-        <td class="mono">{{.ReceiptNo}}</td>
-        <td class="num">{{.Amount}}</td>
-        <td class="num">{{.SettledAmount}}</td>
-        <td class="num num-strong">{{.Outstanding}}</td>
-        <td>
-          <input name="alloc_{{.ID}}" value="{{index $.Inputs .ID}}" inputmode="decimal" placeholder="0.00">
-        </td>
-      </tr>
-      {{end}}
-    </tbody>
-  </table>
+      <div class="card table-wrap">
+        <table class="grid grid-form">
+          <colgroup>
+            <col style="width:17%">
+            <col style="width:17%">
+            <col style="width:13%">
+            <col style="width:13%">
+            <col style="width:13%">
+            <col style="width:27%">
+          </colgroup>
+          <thead>
+            <tr>
+              <th>应付单号</th>
+              <th>来源入库单</th>
+              <th class="num">应付金额</th>
+              <th class="num">已核销</th>
+              <th class="num">未结金额</th>
+              <th>本次核销</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range .Payables}}
+            <tr>
+              <td class="mono strong">{{.PayableNo}}</td>
+              <td class="mono">{{.ReceiptNo}}</td>
+              <td class="num">{{.Amount}}</td>
+              <td class="num">{{.SettledAmount}}</td>
+              <td class="num num-strong">{{.Outstanding}}</td>
+              <td>
+                <div class="alloc-input">
+                  <input name="alloc_{{.ID}}" value="{{index $.Inputs .ID}}" data-alloc data-max="{{.Outstanding}}" inputmode="decimal" placeholder="0.00" aria-label="核销应付单 {{.PayableNo}} 的金额">
+                  <button type="button" class="mini-btn" data-fill-alloc>全额</button>
+                </div>
+              </td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
 
-  <p class="hint">留空的应付单本次不核销；本次合计不能超过可核销余额 {{.Payment.Unsettled}}。</p>
+      <div class="alloc-bar" data-alloc-summary>
+        <div class="alloc-stats">
+          <div class="alloc-stat">
+            <span class="alloc-stat-label">本次核销合计</span>
+            <span class="alloc-stat-value" data-alloc-total>¥ 0.00</span>
+          </div>
+          <div class="alloc-stat">
+            <span class="alloc-stat-label">剩余可核销</span>
+            <span class="alloc-stat-value" data-alloc-remain>¥ {{.Payment.Unsettled}}</span>
+          </div>
+        </div>
+        <div class="alloc-bar-actions">
+          <button type="button" class="btn btn-secondary btn-sm" data-auto-alloc>自动分配</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-clear-alloc>清空</button>
+        </div>
+      </div>
+      <p class="hint">本次核销合计不能超过可核销余额 {{.Payment.Unsettled}}；超额时合计条会变红提示，提交会被后端拒绝。</p>
+    </section>
+  </div>
 
-  <div class="form-actions">
-    <button type="submit" class="btn btn-primary">确认核销</button>
-    <a class="btn btn-ghost" href="/payments">取消</a>
+  <div class="form-footer">
+    <p class="form-footer-note">核销提交后立即生效，且不可撤销，请核对金额后再确认。</p>
+    <div class="form-footer-actions">
+      <a class="btn btn-secondary" href="/payments">取消</a>
+      <button type="submit" class="btn btn-primary">
+        <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>确认核销
+      </button>
+    </div>
   </div>
 </form>
 {{else}}
-<div class="empty">
-  <p>该供应商没有未结清的应付单。</p>
-  <p class="muted">可能是应付已全部结清，或这笔付款与实际欠款不匹配。</p>
-</div>
+<section class="card">
+  <div class="empty-state">
+    <div class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-inbox"></use></svg></div>
+    <h2 class="empty-title">该供应商没有未结清的应付单</h2>
+    <p class="empty-desc">可能是应付已全部结清，或这笔付款与实际欠款不匹配。</p>
+    <div class="empty-actions">
+      <a class="btn btn-secondary" href="/payments">
+        <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg>返回付款单列表
+      </a>
+      {{if .User.Can "finance.payable"}}
+      <a class="btn btn-primary" href="/payables">查看应付账款</a>
+      {{end}}
+    </div>
+  </div>
+</section>
 {{end}}
 {{end}}

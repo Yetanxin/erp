@@ -1,91 +1,212 @@
 {{define "content"}}
-<div class="page-head">
-  <h1>采购订单 <span class="mono">{{.Order.OrderNo}}</span></h1>
-  <span class="tag tag-{{.Order.StatusClass}}">{{.Order.StatusText}}</span>
-  <a class="link push-right" href="/purchase-orders">← 返回列表</a>
-</div>
+<header class="page-header">
+  <div class="page-header-main">
+    <h1 class="page-title">
+      采购订单 <span class="doc-no">{{.Order.OrderNo}}</span>
+      <span class="tag tag-{{.Order.StatusClass}}">{{.Order.StatusText}}</span>
+    </h1>
+    <p class="page-desc">查看订单明细与执行进度，审核、入库等操作会实时反映在订单状态中。</p>
+  </div>
+  <div class="page-actions">
+    <a class="back-link" href="/purchase-orders">
+      <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg>返回采购订单列表
+    </a>
+  </div>
+</header>
 
 {{if .Message}}
-<div class="alert alert-err">{{.Message}}</div>
-{{end}}
-
-{{if or .Order.IsDraft .Order.IsApproved}}
-<div class="actions">
-  {{if .Order.IsDraft}}
-  <form method="post" action="/purchase-orders/{{.Order.ID}}/approve">
-    <button type="submit" class="btn btn-primary">审核订单</button>
-  </form>
-  {{end}}
-  {{if .Order.IsApproved}}
-  <form method="post" action="/purchase-orders/{{.Order.ID}}/receive">
-    <button type="submit" class="btn btn-primary">确认入库</button>
-  </form>
-  {{end}}
-  <span class="muted">操作会立即生效，且不可撤销</span>
+<div class="alert alert-err">
+  <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>
+  <span>{{.Message}}</span>
 </div>
 {{end}}
 
-<div class="card">
-  <dl class="kv">
-    <dt>供应商</dt>
-    <dd>{{.Order.SupplierName}}</dd>
-    <dt>合计金额</dt>
-    <dd class="num-strong">{{.Order.TotalAmount}}</dd>
-    <dt>备注</dt>
-    <dd>{{if .Order.Remark}}{{.Order.Remark}}{{else}}<span class="muted">无</span>{{end}}</dd>
-    <dt>创建人</dt>
-    <dd>{{.Order.CreatedBy}}</dd>
-    <dt>创建时间</dt>
-    <dd class="mono">{{.Order.CreatedAt.Format "2006-01-02 15:04:05"}}</dd>
-  </dl>
-</div>
-
-<table class="grid">
-  <thead>
-    <tr>
-      <th>行号</th>
-      <th>商品编码</th>
-      <th>商品名称</th>
-      <th>单位</th>
-      <th class="num">数量</th>
-      <th class="num">单价</th>
-      <th class="num">金额</th>
-    </tr>
-  </thead>
-  <tbody>
-    {{range .Items}}
-    <tr>
-      <td>{{.LineNo}}</td>
-      <td class="mono">{{.ProductSKU}}</td>
-      <td>{{.ProductName}}</td>
-      <td>{{.Unit}}</td>
-      <td class="num">{{.Quantity}}</td>
-      <td class="num">{{.UnitPrice}}</td>
-      <td class="num">{{.Amount}}</td>
-    </tr>
-    {{end}}
-  </tbody>
-</table>
-
-{{/* 已入库的订单展示入库单信息，方便对账与追溯 */}}
-{{if .Receipt.Found}}
-<div class="card">
-  <dl class="kv">
-    <dt>入库单号</dt>
-    <dd class="mono">{{.Receipt.ReceiptNo}}</dd>
-    <dt>入库时间</dt>
-    <dd class="mono">{{.Receipt.CreatedAt.Format "2006-01-02 15:04:05"}}</dd>
-    <dt>应付单号</dt>
-    <dd class="mono">{{if .Receipt.PayableNo}}{{.Receipt.PayableNo}}{{else}}<span class="muted">未生成</span>{{end}}</dd>
-    <dt>库存变化</dt>
-    <dd>已写入库存余额与库存流水（仓库：默认仓库）</dd>
-  </dl>
-</div>
+{{if ne .Order.StatusClass "cancelled"}}
+<ol class="steps" aria-label="订单执行进度">
+  <li class="step is-done">
+    <span class="step-dot"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg></span>
+    <div>
+      <div class="step-title">创建草稿</div>
+      <div class="step-desc">{{.Order.CreatedAt.Format "2006-01-02 15:04"}} · {{.Order.CreatedBy}}</div>
+    </div>
+  </li>
+  <li class="step {{if .Order.IsDraft}}is-active{{else}}is-done{{end}}">
+    <span class="step-dot">{{if .Order.IsDraft}}2{{else}}<svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>{{end}}</span>
+    <div>
+      <div class="step-title">{{if .Order.IsDraft}}等待审核{{else}}审核通过{{end}}</div>
+      <div class="step-desc">{{if .Order.IsDraft}}审核后才能入库{{else}}已校验供应商与商品状态{{end}}</div>
+    </div>
+  </li>
+  <li class="step {{if .Order.IsCompleted}}is-done{{else if .Order.IsApproved}}is-active{{else}}{{end}}">
+    <span class="step-dot">{{if .Order.IsCompleted}}<svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>{{else}}3{{end}}</span>
+    <div>
+      <div class="step-title">{{if .Order.IsCompleted}}已入库完成{{else if .Order.IsApproved}}等待确认入库{{else}}确认入库{{end}}</div>
+      <div class="step-desc">写入库存与应付账款</div>
+    </div>
+  </li>
+</ol>
 {{end}}
 
 {{if .Order.IsDraft}}
-<p class="hint">草稿状态：可以审核。审核通过后才能入库。</p>
+<div class="action-bar">
+  <div class="action-bar-main">
+    <div class="action-bar-title">下一步：审核订单</div>
+    <p class="action-bar-desc">审核会校验供应商与商品是否仍为启用状态，通过后才可确认入库。操作立即生效，且不可撤销。</p>
+  </div>
+  <div class="action-bar-actions">
+    {{if .User.Can "supply.receipt"}}
+    <form method="post" action="/purchase-orders/{{.Order.ID}}/approve"
+          data-confirm-title="审核采购订单"
+          data-confirm="确认审核订单 {{.Order.OrderNo}}？审核通过后订单将进入「已审核」状态，且不可撤销。"
+          data-confirm-ok="确认审核">
+      <button type="submit" class="btn btn-primary">
+        <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>审核订单
+      </button>
+    </form>
+    {{else}}
+    <span class="muted">当前账号没有审核/入库权限，请联系账套管理员分配「入库」功能权限。</span>
+    {{end}}
+  </div>
+</div>
 {{else if .Order.IsApproved}}
-<p class="hint">已审核：等待入库。入库会一次性完成整单收货并增加库存。</p>
+<div class="action-bar">
+  <div class="action-bar-main">
+    <div class="action-bar-title">下一步：确认入库</div>
+    <p class="action-bar-desc">确认入库会一次性完成整单收货，增加库存余额并写入流水，同时生成入库单与应付账款。操作立即生效，且不可撤销。</p>
+  </div>
+  <div class="action-bar-actions">
+    {{if .User.Can "supply.receipt"}}
+    <form method="post" action="/purchase-orders/{{.Order.ID}}/receive"
+          data-confirm-title="确认入库"
+          data-confirm="确认将订单 {{.Order.OrderNo}} 整单入库？操作会立即写入库存、库存流水与应付账款，且不可撤销。"
+          data-confirm-ok="确认入库" data-confirm-danger="1">
+      <button type="submit" class="btn btn-primary">
+        <svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>确认入库
+      </button>
+    </form>
+    {{else}}
+    <span class="muted">当前账号没有入库权限，请联系账套管理员分配「入库」功能权限。</span>
+    {{end}}
+  </div>
+</div>
+{{else if .Order.IsCompleted}}
+<div class="action-bar is-done">
+  <div class="action-bar-main">
+    <div class="action-bar-title"><svg class="icon" style="color:var(--ok)" aria-hidden="true"><use href="#i-check"></use></svg>订单已完成入库</div>
+    <p class="action-bar-desc">库存余额、库存流水与应付账款已同步生成，可在下方查看入库单与应付单号。</p>
+  </div>
+  <div class="action-bar-actions">
+    {{if .User.Can "supply.inventory"}}<a class="btn btn-secondary" href="/inventory">查看库存</a>{{end}}
+    {{if .User.Can "finance.payable"}}<a class="btn btn-secondary" href="/payables">查看应付账款</a>{{end}}
+  </div>
+</div>
+{{else}}
+<div class="action-bar">
+  <div class="action-bar-main">
+    <div class="action-bar-title">订单已取消</div>
+    <p class="action-bar-desc">已取消的订单不会影响库存与应付账款。</p>
+  </div>
+</div>
+{{end}}
+
+<section class="card card-pad">
+  <div class="meta-grid">
+    <div class="meta-item">
+      <span class="meta-label">供应商</span>
+      <span class="meta-value">{{.Order.SupplierName}}</span>
+    </div>
+    <div class="meta-item">
+      <span class="meta-label">合计金额</span>
+      <span class="meta-value amount">{{.Order.TotalAmount}}</span>
+    </div>
+    <div class="meta-item">
+      <span class="meta-label">创建人</span>
+      <span class="meta-value">{{.Order.CreatedBy}}</span>
+    </div>
+    <div class="meta-item">
+      <span class="meta-label">创建时间</span>
+      <span class="meta-value mono">{{.Order.CreatedAt.Format "2006-01-02 15:04:05"}}</span>
+    </div>
+    <div class="meta-item meta-span-2">
+      <span class="meta-label">备注</span>
+      <span class="meta-value">{{if .Order.Remark}}{{.Order.Remark}}{{else}}<span class="muted">无</span>{{end}}</span>
+    </div>
+  </div>
+</section>
+
+<section class="card table-card" style="margin-top:18px">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-box"></use></svg>商品明细</h2>
+      <p class="card-sub">共 {{len .Items}} 行商品</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="grid">
+      <thead>
+        <tr>
+          <th>行号</th>
+          <th>商品编码</th>
+          <th>商品名称</th>
+          <th>单位</th>
+          <th class="num">数量</th>
+          <th class="num">单价</th>
+          <th class="num">金额</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Items}}
+        <tr>
+          <td class="muted">{{.LineNo}}</td>
+          <td class="mono">{{.ProductSKU}}</td>
+          <td class="strong">{{.ProductName}}</td>
+          <td>{{.Unit}}</td>
+          <td class="num">{{.Quantity}}</td>
+          <td class="num">{{.UnitPrice}}</td>
+          <td class="num strong">{{.Amount}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="6" class="num">合计金额</td>
+          <td class="num">{{.Order.TotalAmount}}</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</section>
+
+{{/* 已入库的订单展示入库单信息，方便对账与追溯 */}}
+{{if .Receipt.Found}}
+<section class="card" style="margin-top:18px">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-receipt"></use></svg>入库与应付</h2>
+      <p class="card-sub">入库时自动生成，可据此对账与追溯</p>
+    </div>
+    {{if .User.Can "finance.payable"}}<a class="link" href="/payables">查看应付账款 →</a>{{end}}
+  </div>
+  <div class="card-pad">
+    <div class="meta-grid">
+      <div class="meta-item">
+        <span class="meta-label">入库单号</span>
+        <span class="meta-value mono">{{.Receipt.ReceiptNo}}</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">入库时间</span>
+        <span class="meta-value mono">{{.Receipt.CreatedAt.Format "2006-01-02 15:04:05"}}</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">应付单号</span>
+        <span class="meta-value mono">{{if .Receipt.PayableNo}}{{.Receipt.PayableNo}}{{else}}<span class="muted">未生成</span>{{end}}</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">库存变化</span>
+        <span class="meta-value">已写入库存余额与流水（默认仓库）</span>
+      </div>
+    </div>
+  </div>
+</section>
 {{end}}
 {{end}}

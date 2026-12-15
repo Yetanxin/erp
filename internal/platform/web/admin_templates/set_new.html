@@ -1,46 +1,95 @@
 {{define "content"}}
-<div class="page-head">
-  <div>
-    <h1>新建账套</h1>
-    <p class="muted">账套编码是唯一标识，业务库名默认由编码派生</p>
+<header class="page-header">
+  <div class="page-header-main">
+    <h1 class="page-title">新建账套</h1>
+    <p class="page-desc">账套编码是唯一标识，业务库名默认由编码派生；保存后立即完成建库与初始化。</p>
   </div>
-  <a class="link push-right" href="/sets">← 返回账套列表</a>
+  <div class="page-actions">
+    <a class="back-link" href="/sets">
+      <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg>返回账套列表
+    </a>
+  </div>
+</header>
+
+<div class="form-layout">
+  <form class="form-card" method="post" action="/sets" novalidate autocomplete="off">
+    <div class="form-body">
+      <section class="form-section">
+        <div class="form-section-head">
+          <h2 class="form-section-title">基本信息</h2>
+          <p class="form-section-desc">带 <span class="req">*</span> 的为必填项。</p>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="code">账套编码 <span class="req">*</span></label>
+            <input id="code" name="code" value="{{.In.Code}}" maxlength="16" autocomplete="off" spellcheck="false" placeholder="如 set02">
+            {{with .Errors.Get "code"}}<p class="err">{{.}}</p>{{end}}
+            <p class="hint">小写字母开头，3~16 位小写字母/数字/下划线；不允许重复；输入大写会自动转成小写。</p>
+          </div>
+
+          <div class="field">
+            <label for="name">账套名称 <span class="req">*</span></label>
+            <input id="name" name="name" value="{{.In.Name}}" maxlength="64" autocomplete="off" placeholder="如 演示公司B">
+            {{with .Errors.Get "name"}}<p class="err">{{.}}</p>{{end}}
+          </div>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div class="form-section-head">
+          <h2 class="form-section-title">存储配置</h2>
+          <p class="form-section-desc">一账套一库：该库与系统库 erp_sys 物理分开，备份和删除都按账套粒度进行。</p>
+        </div>
+
+        <div class="field">
+          <label for="db_name">业务库名</label>
+          <input id="db_name" name="db_name" value="{{.In.DBName}}" maxlength="32" autocomplete="off" spellcheck="false" placeholder="留空自动生成 erp_<编码>">
+          {{with .Errors.Get "db_name"}}<p class="err">{{.}}</p>{{end}}
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div class="form-section-head">
+          <h2 class="form-section-title">备注</h2>
+        </div>
+        <div class="field">
+          <label for="remark">补充说明</label>
+          <textarea id="remark" name="remark" rows="2" maxlength="255" autocomplete="off" placeholder="选填，例如所属公司、用途等">{{.In.Remark}}</textarea>
+          {{with .Errors.Get "remark"}}<p class="err">{{.}}</p>{{end}}
+        </div>
+      </section>
+    </div>
+
+    <div class="form-footer">
+      <p class="form-footer-note">保存后会立即建库并初始化；建库失败会自动清理，不会留下半成品。</p>
+      <div class="form-footer-actions">
+        <a class="btn btn-secondary" href="/sets">取消</a>
+        <button type="submit" class="btn btn-primary">
+          <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>保存账套
+        </button>
+      </div>
+    </div>
+  </form>
+
+  <aside>
+    <div class="aside-card">
+      <h2 class="aside-title"><svg class="icon" aria-hidden="true"><use href="#i-database"></use></svg>创建流程</h2>
+      <ol class="aside-steps">
+        <li>创建独立业务库（默认 <code>erp_&lt;编码&gt;</code>）</li>
+        <li>执行账套库迁移（初始化 19 张业务表）</li>
+        <li>创建首个操作员 <strong>admin / admin123</strong>，赋予内置角色「账套主管」</li>
+        <li>写入系统库账套登记，业务端登录页即可选择该账套</li>
+      </ol>
+    </div>
+    <div class="aside-card">
+      <h2 class="aside-title"><svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>注意事项</h2>
+      <ul class="aside-list">
+        <li>应用数据库账号需要对目标库有建库与授权权限，否则会提示初始化失败。</li>
+        <li>业务库名创建后不建议修改，备份与删除均以库为单位进行。</li>
+        <li>创建完成后，请先在业务端登录并修改默认密码。</li>
+      </ul>
+    </div>
+  </aside>
 </div>
-
-<form class="form" method="post" action="/sets" novalidate autocomplete="off">
-  <div class="row">
-    <div class="field">
-      <label for="code">账套编码 <span class="req">*</span></label>
-      <input id="code" name="code" value="{{.In.Code}}" maxlength="16" autocomplete="off" spellcheck="false" placeholder="如 set02">
-      {{with .Errors.Get "code"}}<p class="err">{{.}}</p>{{end}}
-      <p class="hint">小写字母开头，3~16 位小写字母/数字/下划线；不允许重复；输入大写会自动转成小写。</p>
-    </div>
-
-    <div class="field">
-      <label for="name">账套名称 <span class="req">*</span></label>
-      <input id="name" name="name" value="{{.In.Name}}" maxlength="64" autocomplete="off" placeholder="如 演示公司B">
-      {{with .Errors.Get "name"}}<p class="err">{{.}}</p>{{end}}
-    </div>
-  </div>
-
-  <div class="field">
-    <label for="db_name">业务库名</label>
-    <input id="db_name" name="db_name" value="{{.In.DBName}}" maxlength="32" autocomplete="off" spellcheck="false" placeholder="留空自动生成 erp_<编码>">
-    {{with .Errors.Get "db_name"}}<p class="err">{{.}}</p>{{end}}
-    <p class="hint">一账套一库：该库与系统库 erp_sys 物理分开，备份和删除都按账套粒度进行。</p>
-  </div>
-
-  <div class="field">
-    <label for="remark">备注</label>
-    <textarea id="remark" name="remark" rows="2" maxlength="255" autocomplete="off">{{.In.Remark}}</textarea>
-    {{with .Errors.Get "remark"}}<p class="err">{{.}}</p>{{end}}
-  </div>
-
-  <div class="form-actions">
-    <button type="submit" class="btn btn-primary">保存账套</button>
-    <a class="btn btn-ghost" href="/sets">取消</a>
-  </div>
-
-  <p class="hint">保存后会立即建库并初始化：执行账套库迁移、创建操作员 <strong>admin / admin123</strong>、赋予内置角色「账套主管」。建库失败会自动清理，不会留下半成品。</p>
-</form>
 {{end}}

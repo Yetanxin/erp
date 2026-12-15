@@ -1,47 +1,78 @@
 {{define "content"}}
-<div class="page-head">
-  <h1>供应商列表</h1>
-  <span class="muted">共 {{len .Suppliers}} 条（最多展示 200 条）</span>
-  <a class="btn btn-primary push-right" href="/suppliers/new">新增供应商</a>
-</div>
+<header class="page-header">
+  <div class="page-header-main">
+    <h1 class="page-title">供应商列表</h1>
+    <p class="page-desc">维护供应商档案与联系方式，启用状态的供应商可用于采购订单和付款登记。</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-primary" href="/suppliers/new">
+      <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>新增供应商
+    </a>
+  </div>
+</header>
 
 {{if .Suppliers}}
-<table class="grid">
-  <thead>
-    <tr>
-      <th>编码</th>
-      <th>名称</th>
-      <th>联系人</th>
-      <th>联系电话</th>
-      <th>地址</th>
-      <th>备注</th>
-      <th>状态</th>
-    </tr>
-  </thead>
-  <tbody>
-    {{range .Suppliers}}
-    <tr>
-      <td class="mono">{{.Code}}</td>
-      <td>{{.Name}}</td>
-      <td>{{.Contact}}</td>
-      <td class="mono">{{.Phone}}</td>
-      <td>{{.Address}}</td>
-      <td>{{.Remark}}</td>
-      <td>
-        {{if .Enabled}}
-          <span class="tag tag-on">启用</span>
-        {{else}}
-          <span class="tag tag-off">停用</span>
+<section class="card table-card" data-filter-scope>
+  <div class="toolbar">
+    <div class="toolbar-left">
+      <div class="search-box">
+        <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+        <input type="search" placeholder="搜索编码、名称、联系人、电话…" aria-label="搜索供应商" data-filter-input>
+      </div>
+    </div>
+    <div class="toolbar-right">
+      <span class="toolbar-meta" data-filter-count>共 {{len .Suppliers}} 条（最多展示 200 条）</span>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table class="grid" data-filter-table>
+      <thead>
+        <tr>
+          <th>编码</th>
+          <th>名称</th>
+          <th>联系人</th>
+          <th>联系电话</th>
+          <th>地址</th>
+          <th>备注</th>
+          <th>状态</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Suppliers}}
+        <tr data-status="{{if .Enabled}}on{{else}}off{{end}}">
+          <td class="mono strong">{{.Code}}</td>
+          <td class="strong">{{.Name}}</td>
+          <td>{{if .Contact}}{{.Contact}}{{else}}<span class="muted">—</span>{{end}}</td>
+          <td class="mono">{{if .Phone}}{{.Phone}}{{else}}<span class="muted">—</span>{{end}}</td>
+          <td>{{if .Address}}{{.Address}}{{else}}<span class="muted">—</span>{{end}}</td>
+          <td>{{if .Remark}}{{.Remark}}{{else}}<span class="muted">—</span>{{end}}</td>
+          <td>
+            {{if .Enabled}}
+              <span class="tag tag-on">启用</span>
+            {{else}}
+              <span class="tag tag-off">停用</span>
+            {{end}}
+          </td>
+        </tr>
         {{end}}
-      </td>
-    </tr>
-    {{end}}
-  </tbody>
-</table>
+      </tbody>
+    </table>
+  </div>
+  <div class="table-filter-empty" data-filter-empty hidden>没有找到匹配的供应商，试试换个关键词。</div>
+</section>
 {{else}}
-<div class="empty">
-  <p>还没有供应商数据。</p>
-  <p class="muted">采购订单需要先有供应商，可先新增一条。</p>
-</div>
+<section class="card">
+  <div class="empty-state">
+    <div class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-truck"></use></svg></div>
+    <h2 class="empty-title">还没有供应商数据</h2>
+    <p class="empty-desc">采购订单需要先有供应商，建立第一条供应商档案后即可开始建单。</p>
+    <div class="empty-actions">
+      <a class="btn btn-primary" href="/suppliers/new">
+        <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>新增第一个供应商
+      </a>
+    </div>
+  </div>
+</section>
 {{end}}
 {{end}}

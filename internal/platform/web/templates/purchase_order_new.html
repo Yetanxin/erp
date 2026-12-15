@@ -1,70 +1,125 @@
 {{define "content"}}
-<div class="page-head">
-  <h1>新建采购订单</h1>
-  <a class="link push-right" href="/purchase-orders">← 返回列表</a>
-</div>
-
-<form class="form form-wide" method="post" action="/purchase-orders" novalidate autocomplete="off">
-  <div class="field">
-    <label for="supplier_id">供应商 <span class="req">*</span></label>
-    <select id="supplier_id" name="supplier_id">
-      <option value="">请选择供应商</option>
-      {{range .Suppliers}}
-      <option value="{{.ID}}" {{if eq $.SupplierID (printf "%d" .ID)}}selected{{end}}>{{.Code}} · {{.Name}}</option>
-      {{end}}
-    </select>
-    {{with .Errors.Get "supplier_id"}}<p class="err">{{.}}</p>{{end}}
-    <p class="hint">只列出启用状态的供应商。</p>
+<header class="page-header">
+  <div class="page-header-main">
+    <h1 class="page-title">新建采购订单</h1>
+    <p class="page-desc">选择供应商并填写商品明细，保存后生成草稿订单，审核通过后才可入库。</p>
   </div>
+  <div class="page-actions">
+    <a class="back-link" href="/purchase-orders">
+      <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg>返回采购订单列表
+    </a>
+  </div>
+</header>
 
-  <h2 class="sub-head">商品明细</h2>
-  {{with .Errors.Get "lines"}}<p class="err">{{.}}</p>{{end}}
+<form class="form-card" id="po-form" method="post" action="/purchase-orders" novalidate autocomplete="off">
+  <div class="form-body">
+    <section class="form-section">
+      <div class="form-section-head">
+        <h2 class="form-section-title">订单信息</h2>
+        <p class="form-section-desc">只列出启用状态的供应商，单号会在保存时自动生成。</p>
+      </div>
 
-  <table class="grid grid-form">
-    <thead>
-      <tr>
-        <th style="width:44%">商品</th>
-        <th style="width:18%">数量</th>
-        <th style="width:22%">单价</th>
-        <th>行金额</th>
-      </tr>
-    </thead>
-    <tbody>
-      {{range .Rows}}
-      {{$row := .}}
-      <tr>
-        <td>
-          <select name="product_id_{{.Index}}">
-            <option value="">（本行不填）</option>
-            {{range $.Products}}
-            <option value="{{.ID}}" {{if eq $row.ProductID (printf "%d" .ID)}}selected{{end}}>{{.SKU}} · {{.Name}}（参考价 {{.PurchasePrice}}）</option>
+      <div class="form-grid">
+        <div class="field span-2">
+          <label for="supplier_id">供应商 <span class="req">*</span></label>
+          <select id="supplier_id" name="supplier_id">
+            <option value="">请选择供应商</option>
+            {{range .Suppliers}}
+            <option value="{{.ID}}" {{if eq $.SupplierID (printf "%d" .ID)}}selected{{end}}>{{.Code}} · {{.Name}}</option>
             {{end}}
           </select>
-          {{with $.Errors.Get (printf "product_id_%d" $row.Index)}}<p class="err">{{.}}</p>{{end}}
-        </td>
-        <td>
-          <input name="quantity_{{.Index}}" value="{{.Quantity}}" inputmode="decimal" placeholder="0.000">
-          {{with $.Errors.Get (printf "quantity_%d" $row.Index)}}<p class="err">{{.}}</p>{{end}}
-        </td>
-        <td>
-          <input name="unit_price_{{.Index}}" value="{{.UnitPrice}}" inputmode="decimal" placeholder="0.0000">
-          {{with $.Errors.Get (printf "unit_price_%d" $row.Index)}}<p class="err">{{.}}</p>{{end}}
-        </td>
-        <td class="muted">由系统计算</td>
-      </tr>
-      {{end}}
-    </tbody>
-  </table>
-  <p class="hint">留空的行会被忽略；同一商品只能填在一行。行金额 = 数量 × 单价（由数据库按 DECIMAL 计算并四舍五入到分）。</p>
+          {{with .Errors.Get "supplier_id"}}<p class="err">{{.}}</p>{{end}}
+        </div>
+      </div>
+    </section>
 
-  <div class="field">
-    <label for="remark">备注</label>
-    <textarea id="remark" name="remark" rows="2" maxlength="255">{{.Remark}}</textarea>
+    <section class="form-section">
+      <div class="form-section-head with-action">
+        <div>
+          <h2 class="form-section-title">商品明细</h2>
+          <p class="form-section-desc">选择商品后会自动带出默认采购价，可手动修改；行金额与合计会随填写实时预览。</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" data-add-row>
+          <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>添加明细行
+        </button>
+      </div>
+      {{with .Errors.Get "lines"}}<p class="err" style="margin-bottom:10px">{{.}}</p>{{end}}
+
+      <div class="card table-wrap" style="overflow-x:auto">
+        <table class="grid grid-form">
+          <colgroup>
+            <col style="width:44%">
+            <col style="width:16%">
+            <col style="width:18%">
+            <col style="width:14%">
+            <col style="width:56px">
+          </colgroup>
+          <thead>
+            <tr>
+              <th>商品</th>
+              <th>数量</th>
+              <th>单价</th>
+              <th class="num">行金额</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody data-po-rows>
+            {{range .Rows}}
+            {{$row := .}}
+            <tr data-po-row>
+              <td>
+                <select name="product_id_{{.Index}}" data-field="product" aria-label="第 {{.Index}} 行商品">
+                  <option value="">请选择商品</option>
+                  {{range $.Products}}
+                  <option value="{{.ID}}" data-price="{{.PurchasePrice}}" {{if eq $row.ProductID (printf "%d" .ID)}}selected{{end}}>{{.SKU}} · {{.Name}}（参考价 {{.PurchasePrice}}）</option>
+                  {{end}}
+                </select>
+                {{with $.Errors.Get (printf "product_id_%d" $row.Index)}}<p class="err">{{.}}</p>{{end}}
+              </td>
+              <td>
+                <input name="quantity_{{.Index}}" data-field="quantity" value="{{.Quantity}}" inputmode="decimal" placeholder="0.000" aria-label="第 {{.Index}} 行数量">
+                {{with $.Errors.Get (printf "quantity_%d" $row.Index)}}<p class="err">{{.}}</p>{{end}}
+              </td>
+              <td>
+                <input name="unit_price_{{.Index}}" data-field="unit_price" value="{{.UnitPrice}}" inputmode="decimal" placeholder="0.0000" aria-label="第 {{.Index}} 行单价">
+                {{with $.Errors.Get (printf "unit_price_%d" $row.Index)}}<p class="err">{{.}}</p>{{end}}
+              </td>
+              <td class="num"><span class="line-amount" data-line-amount>—</span></td>
+              <td class="num">
+                <button type="button" class="btn btn-ghost btn-icon btn-sm" data-row-remove title="移除本行" aria-label="移除第 {{.Index}} 行">
+                  <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+                </button>
+              </td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+      <p class="hint">最多 5 行明细，留空的行会被忽略；同一商品只能填在一行。行金额 = 数量 × 单价，最终金额以保存后系统按 DECIMAL 计算为准。</p>
+    </section>
+
+    <section class="form-section">
+      <div class="form-section-head">
+        <h2 class="form-section-title">备注</h2>
+      </div>
+      <div class="field">
+        <label for="remark">订单备注</label>
+        <textarea id="remark" name="remark" rows="2" maxlength="255" placeholder="选填，例如交货时间、收货要求等">{{.Remark}}</textarea>
+      </div>
+    </section>
   </div>
 
-  <div class="form-actions">
-    <button type="submit" class="btn btn-primary">保存为草稿</button>
-    <a class="btn btn-ghost" href="/purchase-orders">取消</a>
+  <div class="form-footer">
+    <div class="order-total">
+      预估合计 <strong data-po-total>0.00</strong>
+      <small>保存后以系统计算为准</small>
+    </div>
+    <div class="form-footer-actions">
+      <a class="btn btn-secondary" href="/purchase-orders">取消</a>
+      <button type="submit" class="btn btn-primary">
+        <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>保存为草稿
+      </button>
+    </div>
   </div>
 </form>
 {{end}}

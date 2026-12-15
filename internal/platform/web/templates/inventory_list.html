@@ -1,82 +1,170 @@
 {{define "content"}}
-<div class="page-head">
-  <h1>库存查询</h1>
-  <span class="muted">余额 {{len .Balances}} 项 · 流水最近 {{len .Movements}} 条</span>
+<header class="page-header">
+  <div class="page-header-main">
+    <h1 class="page-title">库存查询</h1>
+    <p class="page-desc">查看当前库存余额与出入库流水，低于安全库存的商品会高亮预警；流水与余额可用于账实核对。</p>
+  </div>
+</header>
+
+<div class="stat-grid">
+  <div class="stat-card">
+    <span class="stat-icon"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg></span>
+    <div class="stat-meta">
+      <div class="stat-value">{{len .Balances}}</div>
+      <div class="stat-label">库存余额项</div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <span class="stat-icon is-warn"><svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg></span>
+    <div class="stat-meta">
+      <div class="stat-value" data-low-count>0</div>
+      <div class="stat-label">低于安全库存的商品</div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <span class="stat-icon"><svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg></span>
+    <div class="stat-meta">
+      <div class="stat-value">{{len .Movements}}</div>
+      <div class="stat-label">最近库存流水（最多 50 条）</div>
+    </div>
+  </div>
 </div>
 
-<h2 class="sub-head">库存余额</h2>
-{{if .Balances}}
-<table class="grid">
-  <thead>
-    <tr>
-      <th>商品编码</th>
-      <th>商品名称</th>
-      <th>单位</th>
-      <th>仓库</th>
-      <th class="num">当前库存</th>
-      <th class="num">安全库存</th>
-      <th>状态</th>
-      <th>更新时间</th>
-    </tr>
-  </thead>
-  <tbody>
-    {{range .Balances}}
-    <tr>
-      <td class="mono">{{.SKU}}</td>
-      <td>{{.Name}}</td>
-      <td>{{.Unit}}</td>
-      <td>{{.WarehouseName}}</td>
-      <td class="num">{{.Quantity}}</td>
-      <td class="num">{{.SafetyStock}}</td>
-      <td>
-        {{if .LowStock}}
-        <span class="tag tag-warn">低于安全库存</span>
-        {{else}}
-        <span class="tag tag-on">正常</span>
-        {{end}}
-      </td>
-      <td class="mono">{{.UpdatedAt.Format "2006-01-02 15:04"}}</td>
-    </tr>
-    {{end}}
-  </tbody>
-</table>
-{{else}}
-<div class="empty">
-  <p>还没有库存记录。</p>
-  <p class="muted">采购订单确认入库后，这里会出现对应的库存余额。</p>
-</div>
-{{end}}
+<section class="card table-card" style="margin-bottom:22px">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>库存余额</h2>
+      <p class="card-sub">当前库存低于安全库存的商品会标记为预警</p>
+    </div>
+  </div>
 
-<h2 class="sub-head">库存流水（最近 50 条）</h2>
-{{if .Movements}}
-<table class="grid">
-  <thead>
-    <tr>
-      <th>时间</th>
-      <th>商品</th>
-      <th>业务类型</th>
-      <th>来源单号</th>
-      <th class="num">变动数量</th>
-      <th class="num">变动后余额</th>
-    </tr>
-  </thead>
-  <tbody>
-    {{range .Movements}}
-    <tr>
-      <td class="mono">{{.CreatedAt.Format "2006-01-02 15:04:05"}}</td>
-      <td><span class="mono">{{.SKU}}</span> {{.Name}}</td>
-      <td>{{.BizTypeText}}</td>
-      <td class="mono">{{.BizNo}}</td>
-      <td class="num {{if .Inbound}}num-in{{else}}num-out{{end}}">{{.QuantityDelta}}</td>
-      <td class="num">{{.BalanceAfter}}</td>
-    </tr>
-    {{end}}
-  </tbody>
-</table>
-<p class="hint">流水带符号：入库为正、出库为负；对某商品的所有流水求和应等于当前余额（账实核对）。</p>
-{{else}}
-<div class="empty">
-  <p>还没有库存流水。</p>
-</div>
-{{end}}
+  {{if .Balances}}
+  <div data-filter-scope>
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <div class="search-box">
+          <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+          <input type="search" placeholder="搜索商品编码、名称、仓库…" aria-label="搜索库存余额" data-filter-input>
+        </div>
+        <div class="segmented" role="group" aria-label="按库存状态筛选">
+          <button type="button" class="segmented-btn is-active" data-filter-status="">全部 <span class="segmented-count" data-status-count>0</span></button>
+          <button type="button" class="segmented-btn" data-filter-status="low">仅看预警 <span class="segmented-count" data-status-count>0</span></button>
+        </div>
+      </div>
+      <div class="toolbar-right">
+        <span class="toolbar-meta" data-filter-count>共 {{len .Balances}} 条</span>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="grid" id="balance-table" data-filter-table>
+        <thead>
+          <tr>
+            <th>商品编码</th>
+            <th>商品名称</th>
+            <th>单位</th>
+            <th>仓库</th>
+            <th class="num">当前库存</th>
+            <th class="num">安全库存</th>
+            <th>状态</th>
+            <th>更新时间</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Balances}}
+          <tr data-low="{{if .LowStock}}true{{else}}false{{end}}" data-status="{{if .LowStock}}low{{else}}normal{{end}}">
+            <td class="mono strong">{{.SKU}}</td>
+            <td class="strong">{{.Name}}</td>
+            <td>{{.Unit}}</td>
+            <td>{{.WarehouseName}}</td>
+            <td class="num num-strong">{{.Quantity}}</td>
+            <td class="num">{{.SafetyStock}}</td>
+            <td>
+              {{if .LowStock}}
+              <span class="tag tag-warn">低于安全库存</span>
+              {{else}}
+              <span class="tag tag-on">正常</span>
+              {{end}}
+            </td>
+            <td class="mono">{{.UpdatedAt.Format "2006-01-02 15:04"}}</td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    <div class="table-filter-empty" data-filter-empty hidden>没有符合条件的库存记录。</div>
+  </div>
+  {{else}}
+  <div class="empty-state">
+    <div class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg></div>
+    <h2 class="empty-title">还没有库存记录</h2>
+    <p class="empty-desc">采购订单确认入库后，这里会出现对应的库存余额。</p>
+    <div class="empty-actions">
+      {{if .User.Can "supply.purchase_order"}}
+      <a class="btn btn-primary" href="/purchase-orders/new">新建采购订单</a>
+      {{end}}
+    </div>
+  </div>
+  {{end}}
+</section>
+
+<section class="card table-card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg>库存流水</h2>
+      <p class="card-sub">最近 {{len .Movements}} 条 · 入库为正、出库为负</p>
+    </div>
+  </div>
+
+  {{if .Movements}}
+  <div data-filter-scope>
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <div class="search-box">
+          <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+          <input type="search" placeholder="搜索商品、业务类型、来源单号…" aria-label="搜索库存流水" data-filter-input>
+        </div>
+      </div>
+      <div class="toolbar-right">
+        <span class="toolbar-meta" data-filter-count>共 {{len .Movements}} 条</span>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="grid" data-filter-table>
+        <thead>
+          <tr>
+            <th>时间</th>
+            <th>商品</th>
+            <th>业务类型</th>
+            <th>来源单号</th>
+            <th class="num">变动数量</th>
+            <th class="num">变动后余额</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Movements}}
+          <tr>
+            <td class="mono">{{.CreatedAt.Format "2006-01-02 15:04:05"}}</td>
+            <td><span class="mono">{{.SKU}}</span> <span class="strong">{{.Name}}</span></td>
+            <td>{{.BizTypeText}}</td>
+            <td class="mono">{{.BizNo}}</td>
+            <td class="num {{if .Inbound}}num-in{{else}}num-out{{end}}">{{.QuantityDelta}}</td>
+            <td class="num">{{.BalanceAfter}}</td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    <div class="table-filter-empty" data-filter-empty hidden>没有符合条件的库存流水。</div>
+  </div>
+  <p class="card-note">流水带符号：入库为正、出库为负；对某商品的所有流水求和应等于当前余额（账实核对）。</p>
+  {{else}}
+  <div class="empty-state">
+    <div class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-inbox"></use></svg></div>
+    <h2 class="empty-title">还没有库存流水</h2>
+    <p class="empty-desc">采购订单确认入库后，这里会出现对应的出入库记录。</p>
+  </div>
+  {{end}}
+</section>
 {{end}}

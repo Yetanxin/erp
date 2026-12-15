@@ -1,43 +1,81 @@
 {{define "content"}}
-<div class="page-head">
-  <h1>应付账款</h1>
-  <span class="muted">共 {{len .Payables}} 条（最多展示 200 条）</span>
-</div>
+<header class="page-header">
+  <div class="page-header-main">
+    <h1 class="page-title">应付账款</h1>
+    <p class="page-desc">采购入库时自动生成应付单，可按状态查看结清进度，并在付款单中完成核销。</p>
+  </div>
+  <div class="page-actions">
+    {{if .User.Can "finance.payment"}}
+    <a class="btn btn-secondary" href="/payments">付款单列表</a>
+    {{end}}
+  </div>
+</header>
 
 {{if .Payables}}
-<table class="grid">
-  <thead>
-    <tr>
-      <th>应付单号</th>
-      <th>供应商</th>
-      <th>来源入库单</th>
-      <th class="num">应付金额</th>
-      <th class="num">已核销</th>
-      <th class="num">未结金额</th>
-      <th>状态</th>
-      <th>生成时间</th>
-    </tr>
-  </thead>
-  <tbody>
-    {{range .Payables}}
-    <tr>
-      <td class="mono">{{.PayableNo}}</td>
-      <td>{{.SupplierName}}</td>
-      <td class="mono">{{.ReceiptNo}}</td>
-      <td class="num">{{.Amount}}</td>
-      <td class="num">{{.SettledAmount}}</td>
-      <td class="num num-strong">{{.Outstanding}}</td>
-      <td><span class="tag tag-{{.StatusClass}}">{{.StatusText}}</span></td>
-      <td class="mono">{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
-    </tr>
-    {{end}}
-  </tbody>
-</table>
-<p class="hint">应付在采购入库时自动生成，金额 = 入库金额。付款与核销功能将在下一步实现。</p>
+<section class="card table-card" data-filter-scope>
+  <div class="toolbar">
+    <div class="toolbar-left">
+      <div class="search-box">
+        <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+        <input type="search" placeholder="搜索应付单号、供应商、入库单号…" aria-label="搜索应付账款" data-filter-input>
+      </div>
+      <div class="segmented" role="group" aria-label="按结清状态筛选">
+        <button type="button" class="segmented-btn is-active" data-filter-status="">全部 <span class="segmented-count" data-status-count>0</span></button>
+        <button type="button" class="segmented-btn" data-filter-status="cancelled">未结清 <span class="segmented-count" data-status-count>0</span></button>
+        <button type="button" class="segmented-btn" data-filter-status="approved">部分结清 <span class="segmented-count" data-status-count>0</span></button>
+        <button type="button" class="segmented-btn" data-filter-status="completed">已结清 <span class="segmented-count" data-status-count>0</span></button>
+      </div>
+    </div>
+    <div class="toolbar-right">
+      <span class="toolbar-meta" data-filter-count>共 {{len .Payables}} 条（最多展示 200 条）</span>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table class="grid" data-filter-table>
+      <thead>
+        <tr>
+          <th>应付单号</th>
+          <th>供应商</th>
+          <th>来源入库单</th>
+          <th class="num">应付金额</th>
+          <th class="num">已核销</th>
+          <th class="num">未结金额</th>
+          <th>状态</th>
+          <th>生成时间</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Payables}}
+        <tr data-status="{{.StatusClass}}">
+          <td class="mono strong">{{.PayableNo}}</td>
+          <td class="strong">{{.SupplierName}}</td>
+          <td class="mono">{{.ReceiptNo}}</td>
+          <td class="num">{{.Amount}}</td>
+          <td class="num">{{.SettledAmount}}</td>
+          <td class="num num-strong">{{.Outstanding}}</td>
+          <td><span class="tag tag-{{.StatusClass}}">{{.StatusText}}</span></td>
+          <td class="mono">{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  <div class="table-filter-empty" data-filter-empty hidden>没有找到匹配的应付单。</div>
+  <p class="card-note">应付在采购入库时自动生成，金额 = 入库金额；登记付款后可在「付款单」中核销到具体应付单。</p>
+</section>
 {{else}}
-<div class="empty">
-  <p>还没有应付账款。</p>
-  <p class="muted">采购订单确认入库后会自动生成应付单。</p>
-</div>
+<section class="card">
+  <div class="empty-state">
+    <div class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-receipt"></use></svg></div>
+    <h2 class="empty-title">还没有应付账款</h2>
+    <p class="empty-desc">采购订单确认入库后会自动生成对应供应商的应付单。</p>
+    <div class="empty-actions">
+      {{if .User.Can "supply.purchase_order"}}
+      <a class="btn btn-primary" href="/purchase-orders">去采购订单</a>
+      {{end}}
+    </div>
+  </div>
+</section>
 {{end}}
 {{end}}

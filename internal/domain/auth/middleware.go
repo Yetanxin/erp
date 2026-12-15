@@ -73,13 +73,16 @@ func (m *Middleware) RequirePerm(code string) func(http.Handler) http.Handler {
 			if u == nil || !u.Can(code) {
 				w.Header().Set("Content-Type", "text/html; charset=utf-8")
 				w.WriteHeader(http.StatusForbidden)
-				_, _ = w.Write([]byte("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>403</title>" +
+				_, _ = w.Write([]byte("<!DOCTYPE html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">" +
+					"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>403 · 进销存 ERP</title>" +
 					"<link rel=\"stylesheet\" href=\"/static/app.css\"></head><body class=\"auth\">" +
-					"<main class=\"auth-wrap\"><h1>403 无权访问</h1>" +
-					"<p class=\"sub\">当前账号没有被授予该功能（" + code + "）</p>" +
-					"<p class=\"hint\">请联系账套管理员在「系统管理 → 用户与角色」中分配权限。</p>" +
-					"<p><a class=\"btn btn-primary\" href=\"/products\">返回首页</a></p>" +
-					"</main></body></html>"))
+					"<main class=\"auth-shell\"><div class=\"card card-pad error-card\">" +
+					"<div class=\"empty-icon\"><svg class=\"icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"4\" y=\"11\" width=\"16\" height=\"10\" rx=\"2\"/><path d=\"M8 11V7a4 4 0 0 1 8 0v4\"/></svg></div>" +
+					"<h1>403 无权访问</h1>" +
+					"<p>当前账号没有被授予该功能（<code>" + code + "</code>）。</p>" +
+					"<p class=\"muted\">请联系账套管理员在「系统管理 → 操作员与权限」中分配权限。</p>" +
+					"<div class=\"actions\"><a class=\"btn btn-primary\" href=\"/products\">返回首页</a></div>" +
+					"</div></main></body></html>"))
 				return
 			}
 			next.ServeHTTP(w, r)

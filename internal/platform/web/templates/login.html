@@ -1,38 +1,64 @@
 {{define "content"}}
-<div class="login-wrap">
-  <h1>业务系统登录</h1>
-  <p class="sub">操作员账号 · 请选择账套后登录</p>
-
-  {{if .Error}}
-  <div class="alert alert-err">{{.Error}}</div>
-  {{end}}
-
-  <form class="form login-form" method="post" action="/login" novalidate>
-    <div class="field">
-      <label for="set">账套 <span class="req">*</span></label>
-      <select id="set" name="set" autocomplete="off">
-        {{range .Sets}}
-        <option value="{{.DBName}}" {{if eq $.SelectedSet .DBName}}selected{{end}}>{{.Name}}（{{.DBName}}）</option>
-        {{end}}
-      </select>
-      <p class="hint">账套决定登录到哪个业务库；切换账套请退出后重新登录。</p>
+<div class="auth-panel">
+  <section class="auth-side">
+    <div>
+      <div class="auth-brand">
+        <span class="brand-mark">ERP</span>
+        <span>进销存管理系统</span>
+      </div>
+      <h2 style="margin-top:28px">让采购、库存与财务<br>在同一条业务链路里流转</h2>
+      <p>采购建单 → 审核 → 入库 → 库存与应付自动生成 → 付款核销，单据全程可追溯。</p>
     </div>
+    <ul class="auth-features">
+      <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>账套数据物理隔离，一台设备可管理多套账</span></li>
+      <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>库存余额与流水联动，账实随时可核对</span></li>
+      <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>按角色授权，菜单与接口双重校验</span></li>
+    </ul>
+  </section>
 
-    <div class="field">
-      <label for="username">用户名</label>
-      <input id="username" name="username" value="{{.Username}}" autocomplete="username" autofocus>
+  <section class="auth-card">
+    <h1>业务系统登录</h1>
+    <p class="sub">使用账套内的操作员账号登录，请先确认要进入的账套。</p>
+
+    {{if .Error}}
+    <div class="alert alert-err">
+      <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>
+      <span>{{.Error}}</span>
     </div>
+    {{end}}
 
-    <div class="field">
-      <label for="password">密码</label>
-      <input id="password" name="password" type="password" autocomplete="current-password">
+    <form class="auth-form" method="post" action="/login" novalidate autocomplete="off">
+      <div class="field">
+        <label for="set">账套 <span class="req">*</span></label>
+        <select id="set" name="set" autocomplete="off">
+          {{range .Sets}}
+          <option value="{{.DBName}}" {{if eq $.SelectedSet .DBName}}selected{{end}}>{{.Name}}（{{.DBName}}）</option>
+          {{end}}
+        </select>
+        <p class="hint">账套决定登录到哪个业务库；切换账套请退出后重新登录。</p>
+      </div>
+
+      <div class="field">
+        <label for="username">用户名</label>
+        <input id="username" name="username" value="{{.Username}}" autocomplete="username" autofocus placeholder="请输入操作员编码">
+      </div>
+
+      <div class="field">
+        <label for="password">密码</label>
+        <div class="input-wrap">
+          <input id="password" name="password" type="password" autocomplete="current-password" placeholder="请输入密码">
+          <button type="button" class="input-action" data-toggle-password aria-pressed="false">显示</button>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block">登录</button>
+    </form>
+
+    <div class="demo-box">
+      <span>演示账号：<code>admin</code> / <code>admin123</code></span>
+      <button type="button" class="demo-fill" data-demo-user="admin" data-demo-pass="admin123">一键填入</button>
     </div>
-
-    <div class="form-actions">
-      <button type="submit" class="btn btn-primary">登录</button>
-    </div>
-
-    <p class="hint">演示账号：admin / admin123（正式部署请立即修改）</p>
-  </form>
+    <p class="auth-note">正式部署后请立即修改默认密码。</p>
+  </section>
 </div>
 {{end}}

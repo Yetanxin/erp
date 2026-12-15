@@ -1,52 +1,65 @@
 {{define "content"}}
-<div class="page-head">
-  <div>
-    <h1>账套管理</h1>
-    <p class="muted">共 {{len .Sets}} 个账套 · 一账套对应一个独立业务库</p>
+<header class="page-header">
+  <div class="page-header-main">
+    <h1 class="page-title">账套管理</h1>
+    <p class="page-desc">共 {{len .Sets}} 个账套 · 一个账套对应一个独立业务库，数据物理隔离，可分别备份与授权。</p>
   </div>
-  <a class="btn btn-primary push-right" href="/sets/new">＋ 新建账套</a>
-</div>
+  <div class="page-actions">
+    <a class="btn btn-primary" href="/sets/new">
+      <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>新建账套
+    </a>
+  </div>
+</header>
 
 {{if .Sets}}
-<div class="table-wrap">
-  <table class="grid">
-    <thead>
-      <tr>
-        <th>账套编码</th>
-        <th>账套名称</th>
-        <th>业务库</th>
-        <th>状态</th>
-        <th>备注</th>
-        <th>创建时间</th>
-        <th>操作</th>
-      </tr>
-    </thead>
-    <tbody>
-      {{range .Sets}}
-      <tr>
-        <td class="mono">{{.Code}}</td>
-        <td>{{.Name}}</td>
-        <td class="mono">{{.DBName}}</td>
-        <td><span class="tag tag-{{.StatusClass}}">{{.StatusText}}</span></td>
-        <td>{{if .Remark}}{{.Remark}}{{else}}<span class="muted">—</span>{{end}}</td>
-        <td class="mono">{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
-        <td>
-          <a class="link" href="/sets/{{.ID}}/users">操作员</a>
-          <span class="muted">·</span>
-          <a class="link" href="/sets/{{.ID}}/roles">角色</a>
-        </td>
-      </tr>
-      {{end}}
-    </tbody>
-  </table>
-</div>
-<p class="hint">新建账套时会自动建库、执行账套库迁移，并创建首个操作员 <strong>admin / admin123</strong>（内置角色「账套主管」）。首次登录业务端后请立即修改密码。</p>
+<section class="card table-card">
+  <div class="table-wrap">
+    <table class="grid">
+      <thead>
+        <tr>
+          <th>账套编码</th>
+          <th>账套名称</th>
+          <th>业务库</th>
+          <th>状态</th>
+          <th>备注</th>
+          <th>创建时间</th>
+          <th class="num">操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Sets}}
+        <tr>
+          <td><span class="pill mono">{{.Code}}</span></td>
+          <td class="strong">{{.Name}}</td>
+          <td class="mono">{{.DBName}}</td>
+          <td><span class="tag tag-{{.StatusClass}}">{{.StatusText}}</span></td>
+          <td>{{if .Remark}}{{.Remark}}{{else}}<span class="muted">—</span>{{end}}</td>
+          <td class="mono">{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
+          <td class="num">
+            <div class="actions" style="justify-content:flex-end">
+              <a class="btn btn-secondary btn-sm" href="/sets/{{.ID}}/users">操作员</a>
+              <a class="btn btn-secondary btn-sm" href="/sets/{{.ID}}/roles">角色与权限</a>
+            </div>
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  <p class="card-note">新建账套时会自动建库、执行账套库迁移，并创建首个操作员 <strong>admin / admin123</strong>（内置角色「账套主管」）。首次登录业务端后请立即修改密码。</p>
+</section>
 {{else}}
-<div class="empty">
-  <div class="empty-icon">＋</div>
-  <p>还没有账套</p>
-  <p class="muted">一个账套 = 一家公司的一套独立账，数据互不影响。</p>
-  <a class="btn btn-primary" href="/sets/new">新建第一个账套</a>
-</div>
+<section class="card">
+  <div class="empty-state">
+    <div class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-database"></use></svg></div>
+    <h2 class="empty-title">还没有账套</h2>
+    <p class="empty-desc">一个账套 = 一家公司的一套独立账，数据互不影响。创建第一个账套后即可在业务端登录。</p>
+    <div class="empty-actions">
+      <a class="btn btn-primary" href="/sets/new">
+        <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>新建第一个账套
+      </a>
+    </div>
+  </div>
+</section>
 {{end}}
 {{end}}

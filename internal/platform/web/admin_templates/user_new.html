@@ -1,37 +1,73 @@
 {{define "content"}}
-<div class="page-head">
-  <div>
-    <h1>新建操作员</h1>
-    <p class="muted">账套 {{.Set.Name}} · 创建后在列表里为他分配一个角色</p>
+<header class="page-header">
+  <div class="page-header-main">
+    <h1 class="page-title">新建操作员</h1>
+    <p class="page-desc">账套 {{.Set.Name}} · 创建后在列表里为他分配一个角色。</p>
   </div>
-  <a class="link push-right" href="/sets/{{.Set.ID}}/users">← 返回列表</a>
+  <div class="page-actions">
+    <a class="back-link" href="/sets/{{.Set.ID}}/users">
+      <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg>返回操作员列表
+    </a>
+  </div>
+</header>
+
+{{if .Warn}}
+<div class="alert alert-err">
+  <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>
+  <span>{{.Warn}}</span>
 </div>
+{{end}}
 
-{{if .Warn}}<div class="alert alert-err">{{.Warn}}</div>{{end}}
+<div class="form-layout">
+  <form class="form-card" method="post" action="/sets/{{.Set.ID}}/users" autocomplete="off">
+    <div class="form-body">
+      <section class="form-section">
+        <div class="form-section-head">
+          <h2 class="form-section-title">操作员信息</h2>
+          <p class="form-section-desc">带 <span class="req">*</span> 的为必填项。</p>
+        </div>
 
-<form class="form" method="post" action="/sets/{{.Set.ID}}/users" autocomplete="off">
-  <div class="row">
-    <div class="field">
-      <label for="username">操作员编码 <span class="req">*</span></label>
-      <input id="username" name="username" maxlength="32" autocomplete="off" spellcheck="false" placeholder="如 401">
-      <p class="hint">登录业务端时用它作为用户名，唯一。</p>
+        <div class="form-grid">
+          <div class="field">
+            <label for="username">操作员编码 <span class="req">*</span></label>
+            <input id="username" name="username" maxlength="32" autocomplete="off" spellcheck="false" placeholder="如 401">
+            <p class="hint">登录业务端时用它作为用户名，账套内唯一。</p>
+          </div>
+          <div class="field">
+            <label for="display_name">操作员全名</label>
+            <input id="display_name" name="display_name" maxlength="64" autocomplete="off" placeholder="如 王莉">
+            <p class="hint">留空时用编码代替。</p>
+          </div>
+          <div class="field span-2">
+            <label for="password">初始密码 <span class="req">*</span></label>
+            <div class="input-wrap">
+              <input id="password" name="password" type="password" autocomplete="new-password" placeholder="至少 6 位">
+              <button type="button" class="input-action" data-toggle-password aria-pressed="false">显示</button>
+            </div>
+            <p class="hint">创建后可在操作员列表页重置密码。</p>
+          </div>
+        </div>
+      </section>
     </div>
-    <div class="field">
-      <label for="display_name">操作员全名</label>
-      <input id="display_name" name="display_name" maxlength="64" autocomplete="off" placeholder="如 王莉">
-      <p class="hint">留空时用编码代替。</p>
+
+    <div class="form-footer">
+      <p class="form-footer-note">创建后该操作员还没有任何权限，请在列表页为其分配角色。</p>
+      <div class="form-footer-actions">
+        <a class="btn btn-secondary" href="/sets/{{.Set.ID}}/users">取消</a>
+        <button type="submit" class="btn btn-primary">
+          <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>创建操作员
+        </button>
+      </div>
     </div>
-  </div>
+  </form>
 
-  <div class="field">
-    <label for="password">初始密码 <span class="req">*</span></label>
-    <input id="password" name="password" type="password" autocomplete="new-password" placeholder="至少 6 位">
-    <p class="hint">创建后可以在这里或列表页重置。</p>
-  </div>
-
-  <div class="form-actions">
-    <button type="submit" class="btn btn-primary">创建操作员</button>
-    <a class="btn btn-ghost" href="/sets/{{.Set.ID}}/users">取消</a>
-  </div>
-</form>
+  <aside class="aside-card">
+    <h2 class="aside-title"><svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg>创建后还需要做什么</h2>
+    <ol class="aside-steps">
+      <li><strong>分配角色</strong>：在操作员列表选中他，在右侧设置角色并保存。</li>
+      <li><strong>业务端登录</strong>：操作员在业务端登录时必须选择同一个账套「{{.Set.Name}}」。</li>
+      <li><strong>权限即时生效</strong>：之后调整角色权限无需重新登录即可生效。</li>
+    </ol>
+  </aside>
+</div>
 {{end}}

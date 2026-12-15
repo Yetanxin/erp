@@ -1,54 +1,90 @@
 {{define "content"}}
-<div class="page-head">
-  <h1>付款单</h1>
-  <span class="muted">共 {{len .Payments}} 条（最多展示 200 条）</span>
-  <a class="btn btn-primary push-right" href="/payments/new">登记付款</a>
-</div>
+<header class="page-header">
+  <div class="page-header-main">
+    <h1 class="page-title">付款单</h1>
+    <p class="page-desc">登记已付出的款项，并通过核销把付款分配到具体应付单，完成账款结清。</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-primary" href="/payments/new">
+      <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>登记付款
+    </a>
+  </div>
+</header>
 
 {{if .Payments}}
-<table class="grid">
-  <thead>
-    <tr>
-      <th>付款单号</th>
-      <th>供应商</th>
-      <th class="num">付款金额</th>
-      <th class="num">已核销</th>
-      <th class="num">未核销</th>
-      <th>付款日期</th>
-      <th>方式</th>
-      <th>状态</th>
-      <th>创建人</th>
-      <th>操作</th>
-    </tr>
-  </thead>
-  <tbody>
-    {{range .Payments}}
-    <tr>
-      <td class="mono">{{.PaymentNo}}</td>
-      <td>{{.SupplierName}}</td>
-      <td class="num">{{.Amount}}</td>
-      <td class="num">{{.SettledAmount}}</td>
-      <td class="num num-strong">{{.Unsettled}}</td>
-      <td class="mono">{{.PaidAt.Format "2006-01-02"}}</td>
-      <td>{{.Method}}</td>
-      <td><span class="tag tag-{{.StatusClass}}">{{.StatusText}}</span></td>
-      <td>{{.CreatedBy}}</td>
-      <td>
-        {{if .CanWriteOff}}
-        <a class="link" href="/payments/{{.ID}}/write-off">核销</a>
-        {{else}}
-        <span class="muted">—</span>
+<section class="card table-card" data-filter-scope>
+  <div class="toolbar">
+    <div class="toolbar-left">
+      <div class="search-box">
+        <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+        <input type="search" placeholder="搜索付款单号、供应商、方式…" aria-label="搜索付款单" data-filter-input>
+      </div>
+      <div class="segmented" role="group" aria-label="按状态筛选">
+        <button type="button" class="segmented-btn is-active" data-filter-status="">全部 <span class="segmented-count" data-status-count>0</span></button>
+        <button type="button" class="segmented-btn" data-filter-status="completed">有效 <span class="segmented-count" data-status-count>0</span></button>
+        <button type="button" class="segmented-btn" data-filter-status="cancelled">已撤销 <span class="segmented-count" data-status-count>0</span></button>
+      </div>
+    </div>
+    <div class="toolbar-right">
+      <span class="toolbar-meta" data-filter-count>共 {{len .Payments}} 条（最多展示 200 条）</span>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table class="grid" data-filter-table>
+      <thead>
+        <tr>
+          <th>付款单号</th>
+          <th>供应商</th>
+          <th class="num">付款金额</th>
+          <th class="num">已核销</th>
+          <th class="num">未核销</th>
+          <th>付款日期</th>
+          <th>方式</th>
+          <th>状态</th>
+          <th>创建人</th>
+          <th class="num">操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Payments}}
+        <tr data-status="{{.StatusClass}}">
+          <td class="mono strong">{{.PaymentNo}}</td>
+          <td class="strong">{{.SupplierName}}</td>
+          <td class="num">{{.Amount}}</td>
+          <td class="num">{{.SettledAmount}}</td>
+          <td class="num num-strong">{{.Unsettled}}</td>
+          <td class="mono">{{.PaidAt.Format "2006-01-02"}}</td>
+          <td>{{.Method}}</td>
+          <td><span class="tag tag-{{.StatusClass}}">{{.StatusText}}</span></td>
+          <td>{{.CreatedBy}}</td>
+          <td class="num">
+            {{if and .CanWriteOff ($.User.Can "finance.write_off")}}
+            <a class="btn btn-secondary btn-sm" href="/payments/{{.ID}}/write-off">核销</a>
+            {{else}}
+            <span class="muted">—</span>
+            {{end}}
+          </td>
+        </tr>
         {{end}}
-      </td>
-    </tr>
-    {{end}}
-  </tbody>
-</table>
-<p class="hint">「未核销」是这笔钱还没分配到应付单的余额。核销功能将在下一步实现。</p>
+      </tbody>
+    </table>
+  </div>
+  <div class="table-filter-empty" data-filter-empty hidden>没有找到匹配的付款单。</div>
+  <p class="card-note">「未核销」是这笔钱还没分配到应付单的余额；点击「核销」把金额分配到具体应付单后，账才算结清。</p>
+</section>
 {{else}}
-<div class="empty">
-  <p>还没有付款单。</p>
-  <p class="muted">登记付款后，这里会显示付款记录与核销情况。</p>
-</div>
+<section class="card">
+  <div class="empty-state">
+    <div class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-card"></use></svg></div>
+    <h2 class="empty-title">还没有付款单</h2>
+    <p class="empty-desc">登记付款后，这里会显示付款记录与核销情况，再去「核销」把它分配到应付单。</p>
+    <div class="empty-actions">
+      <a class="btn btn-primary" href="/payments/new">
+        <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>登记第一笔付款
+      </a>
+    </div>
+  </div>
+</section>
 {{end}}
 {{end}}

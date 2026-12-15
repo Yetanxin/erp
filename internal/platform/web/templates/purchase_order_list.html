@@ -1,41 +1,81 @@
 {{define "content"}}
-<div class="page-head">
-  <h1>采购订单</h1>
-  <span class="muted">共 {{len .Orders}} 条（最多展示 200 条）</span>
-  <a class="btn btn-primary push-right" href="/purchase-orders/new">新建采购订单</a>
-</div>
+<header class="page-header">
+  <div class="page-header-main">
+    <h1 class="page-title">采购订单</h1>
+    <p class="page-desc">从建单、审核到入库，跟踪每笔采购的执行状态；入库后自动生成库存与应付账款。</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-primary" href="/purchase-orders/new">
+      <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>新建采购订单
+    </a>
+  </div>
+</header>
 
 {{if .Orders}}
-<table class="grid">
-  <thead>
-    <tr>
-      <th>单号</th>
-      <th>供应商</th>
-      <th>状态</th>
-      <th class="num">合计金额</th>
-      <th>备注</th>
-      <th>创建时间</th>
-      <th>操作</th>
-    </tr>
-  </thead>
-  <tbody>
-    {{range .Orders}}
-    <tr>
-      <td class="mono">{{.OrderNo}}</td>
-      <td>{{.SupplierName}}</td>
-      <td><span class="tag tag-{{.StatusClass}}">{{.StatusText}}</span></td>
-      <td class="num">{{.TotalAmount}}</td>
-      <td>{{.Remark}}</td>
-      <td class="mono">{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
-      <td><a class="link" href="/purchase-orders/{{.ID}}">详情</a></td>
-    </tr>
-    {{end}}
-  </tbody>
-</table>
+<section class="card table-card" data-filter-scope>
+  <div class="toolbar">
+    <div class="toolbar-left">
+      <div class="search-box">
+        <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+        <input type="search" placeholder="搜索单号、供应商、备注…" aria-label="搜索采购订单" data-filter-input>
+      </div>
+      <div class="segmented" role="group" aria-label="按状态筛选">
+        <button type="button" class="segmented-btn is-active" data-filter-status="">全部 <span class="segmented-count" data-status-count>0</span></button>
+        <button type="button" class="segmented-btn" data-filter-status="draft">草稿 <span class="segmented-count" data-status-count>0</span></button>
+        <button type="button" class="segmented-btn" data-filter-status="approved">已审核 <span class="segmented-count" data-status-count>0</span></button>
+        <button type="button" class="segmented-btn" data-filter-status="completed">已完成 <span class="segmented-count" data-status-count>0</span></button>
+        <button type="button" class="segmented-btn" data-filter-status="cancelled">已取消 <span class="segmented-count" data-status-count>0</span></button>
+      </div>
+    </div>
+    <div class="toolbar-right">
+      <span class="toolbar-meta" data-filter-count>共 {{len .Orders}} 条（最多展示 200 条）</span>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table class="grid" data-filter-table>
+      <thead>
+        <tr>
+          <th>单号</th>
+          <th>供应商</th>
+          <th>状态</th>
+          <th class="num">合计金额</th>
+          <th>备注</th>
+          <th>创建时间</th>
+          <th class="num">操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Orders}}
+        <tr data-status="{{.StatusClass}}">
+          <td class="mono strong">{{.OrderNo}}</td>
+          <td class="strong">{{.SupplierName}}</td>
+          <td><span class="tag tag-{{.StatusClass}}">{{.StatusText}}</span></td>
+          <td class="num strong">{{.TotalAmount}}</td>
+          <td>{{if .Remark}}{{.Remark}}{{else}}<span class="muted">—</span>{{end}}</td>
+          <td class="mono">{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
+          <td class="num">
+            <a class="btn btn-secondary btn-sm" href="/purchase-orders/{{.ID}}">查看详情</a>
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  <div class="table-filter-empty" data-filter-empty hidden>没有符合条件的采购订单。</div>
+</section>
 {{else}}
-<div class="empty">
-  <p>还没有采购订单。</p>
-  <p class="muted">新建时会自动生成单号（PO + 日期 + 当天序号），保存后为「草稿」状态。</p>
-</div>
+<section class="card">
+  <div class="empty-state">
+    <div class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg></div>
+    <h2 class="empty-title">还没有采购订单</h2>
+    <p class="empty-desc">新建时会自动生成单号（PO + 日期 + 当天序号），保存后为「草稿」状态，审核通过后才能确认入库。</p>
+    <div class="empty-actions">
+      <a class="btn btn-primary" href="/purchase-orders/new">
+        <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>新建第一张采购订单
+      </a>
+    </div>
+  </div>
+</section>
 {{end}}
 {{end}}

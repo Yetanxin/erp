@@ -1,51 +1,82 @@
 {{define "content"}}
-<div class="page-head">
-  <h1>商品列表</h1>
-  <span class="muted">共 {{len .Products}} 条（最多展示 200 条）</span>
-  <a class="btn btn-primary push-right" href="/products/new">新增商品</a>
-</div>
+<header class="page-header">
+  <div class="page-header-main">
+    <h1 class="page-title">商品列表</h1>
+    <p class="page-desc">维护商品档案、默认采购价与安全库存，启用状态的商品可在采购订单中选择。</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-primary" href="/products/new">
+      <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>新增商品
+    </a>
+  </div>
+</header>
 
 {{if .Products}}
-<table class="grid">
-  <thead>
-    <tr>
-      <th>编码</th>
-      <th>名称</th>
-      <th>规格</th>
-      <th>单位</th>
-      <th>分类</th>
-      <th class="num">采购价</th>
-      <th class="num">销售价</th>
-      <th class="num">安全库存</th>
-      <th>状态</th>
-    </tr>
-  </thead>
-  <tbody>
-    {{range .Products}}
-    <tr>
-      <td class="mono">{{.SKU}}</td>
-      <td>{{.Name}}</td>
-      <td>{{.Spec}}</td>
-      <td>{{.Unit}}</td>
-      <td>{{.Category}}</td>
-      <td class="num">{{.PurchasePrice}}</td>
-      <td class="num">{{.SalePrice}}</td>
-      <td class="num">{{.SafetyStock}}</td>
-      <td>
-        {{if .Enabled}}
-          <span class="tag tag-on">启用</span>
-        {{else}}
-          <span class="tag tag-off">停用</span>
+<section class="card table-card" data-filter-scope>
+  <div class="toolbar">
+    <div class="toolbar-left">
+      <div class="search-box">
+        <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+        <input type="search" placeholder="搜索编码、名称、规格、分类…" aria-label="搜索商品" data-filter-input>
+      </div>
+    </div>
+    <div class="toolbar-right">
+      <span class="toolbar-meta" data-filter-count>共 {{len .Products}} 条（最多展示 200 条）</span>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table class="grid" data-filter-table>
+      <thead>
+        <tr>
+          <th>编码</th>
+          <th>名称</th>
+          <th>规格</th>
+          <th>单位</th>
+          <th>分类</th>
+          <th class="num">采购价</th>
+          <th class="num">销售价</th>
+          <th class="num">安全库存</th>
+          <th>状态</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Products}}
+        <tr data-status="{{if .Enabled}}on{{else}}off{{end}}">
+          <td class="mono strong">{{.SKU}}</td>
+          <td class="strong">{{.Name}}</td>
+          <td>{{.Spec}}</td>
+          <td>{{.Unit}}</td>
+          <td>{{if .Category}}{{.Category}}{{else}}<span class="muted">—</span>{{end}}</td>
+          <td class="num">{{.PurchasePrice}}</td>
+          <td class="num">{{.SalePrice}}</td>
+          <td class="num">{{.SafetyStock}}</td>
+          <td>
+            {{if .Enabled}}
+              <span class="tag tag-on">启用</span>
+            {{else}}
+              <span class="tag tag-off">停用</span>
+            {{end}}
+          </td>
+        </tr>
         {{end}}
-      </td>
-    </tr>
-    {{end}}
-  </tbody>
-</table>
+      </tbody>
+    </table>
+  </div>
+  <div class="table-filter-empty" data-filter-empty hidden>没有找到匹配的商品，试试换个关键词。</div>
+</section>
 {{else}}
-<div class="empty">
-  <p>还没有商品数据。</p>
-  <p class="muted">可执行 <code>seeds/demo_products.sql</code> 导入演示数据后刷新页面。</p>
-</div>
+<section class="card">
+  <div class="empty-state">
+    <div class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-box"></use></svg></div>
+    <h2 class="empty-title">还没有商品数据</h2>
+    <p class="empty-desc">先建立第一条商品档案，之后就能在采购订单里选择它并完成入库。</p>
+    <div class="empty-actions">
+      <a class="btn btn-primary" href="/products/new">
+        <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>新增第一个商品
+      </a>
+    </div>
+  </div>
+</section>
 {{end}}
 {{end}}

@@ -1,54 +1,97 @@
 {{define "content"}}
-<div class="page-head">
-  <h1>新增供应商</h1>
-  <a class="link" href="/suppliers">← 返回列表</a>
+<header class="page-header">
+  <div class="page-header-main">
+    <h1 class="page-title">新增供应商</h1>
+    <p class="page-desc">录入供应商的基础信息与联系方式，创建后即可用于采购与付款业务。</p>
+  </div>
+  <div class="page-actions">
+    <a class="back-link" href="/suppliers">
+      <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg>返回供应商列表
+    </a>
+  </div>
+</header>
+
+<div class="form-layout">
+  <form class="form-card" method="post" action="/suppliers" novalidate autocomplete="off">
+    <div class="form-body">
+      <section class="form-section">
+        <div class="form-section-head">
+          <h2 class="form-section-title">基本信息</h2>
+          <p class="form-section-desc">带 <span class="req">*</span> 的为必填项。</p>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="code">供应商编码 <span class="req">*</span></label>
+            <input id="code" name="code" value="{{.In.Code}}" maxlength="32" autocomplete="off" placeholder="如 GYS-001">
+            {{with .Errors.Get "code"}}<p class="err">{{.}}</p>{{end}}
+            <p class="hint">业务唯一，大小写不敏感。</p>
+          </div>
+
+          <div class="field">
+            <label for="name">供应商名称 <span class="req">*</span></label>
+            <input id="name" name="name" value="{{.In.Name}}" maxlength="128" placeholder="如 华东日用品供应站">
+            {{with .Errors.Get "name"}}<p class="err">{{.}}</p>{{end}}
+          </div>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div class="form-section-head">
+          <h2 class="form-section-title">联系方式</h2>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="contact">联系人</label>
+            <input id="contact" name="contact" value="{{.In.Contact}}" maxlength="64" placeholder="如 张三">
+            {{with .Errors.Get "contact"}}<p class="err">{{.}}</p>{{end}}
+          </div>
+
+          <div class="field">
+            <label for="phone">联系电话</label>
+            <input id="phone" name="phone" value="{{.In.Phone}}" maxlength="32" placeholder="如 13800000000">
+            {{with .Errors.Get "phone"}}<p class="err">{{.}}</p>{{end}}
+          </div>
+
+          <div class="field span-2">
+            <label for="address">地址</label>
+            <input id="address" name="address" value="{{.In.Address}}" maxlength="255" placeholder="如 上海市普陀区某某路 88 号">
+            {{with .Errors.Get "address"}}<p class="err">{{.}}</p>{{end}}
+          </div>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div class="form-section-head">
+          <h2 class="form-section-title">备注</h2>
+        </div>
+        <div class="field">
+          <label for="remark">补充说明</label>
+          <textarea id="remark" name="remark" rows="3" maxlength="255" placeholder="选填，例如结算周期、送货要求等">{{.In.Remark}}</textarea>
+          {{with .Errors.Get "remark"}}<p class="err">{{.}}</p>{{end}}
+        </div>
+      </section>
+    </div>
+
+    <div class="form-footer">
+      <p class="form-footer-note">保存后供应商默认为启用状态，可立即在采购订单中选择。</p>
+      <div class="form-footer-actions">
+        <a class="btn btn-secondary" href="/suppliers">取消</a>
+        <button type="submit" class="btn btn-primary">
+          <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>保存供应商
+        </button>
+      </div>
+    </div>
+  </form>
+
+  <aside class="aside-card">
+    <h2 class="aside-title"><svg class="icon" aria-hidden="true"><use href="#i-truck"></use></svg>填写提示</h2>
+    <ul class="aside-list">
+      <li>供应商编码建议按「GYS + 序号」编排，方便采购与财务对账。</li>
+      <li>联系人和电话会显示在供应商列表，便于采购跟进时快速查找。</li>
+      <li>只有「启用」状态的供应商才会出现在新建采购订单和登记付款的下拉框中。</li>
+    </ul>
+  </aside>
 </div>
-
-<form class="form" method="post" action="/suppliers" novalidate autocomplete="off">
-  <div class="row">
-    <div class="field">
-      <label for="code">供应商编码 <span class="req">*</span></label>
-      <input id="code" name="code" value="{{.In.Code}}" maxlength="32" autocomplete="off" placeholder="如 GYS-001">
-      {{with .Errors.Get "code"}}<p class="err">{{.}}</p>{{end}}
-      <p class="hint">业务唯一，大小写不敏感。</p>
-    </div>
-
-    <div class="field">
-      <label for="name">供应商名称 <span class="req">*</span></label>
-      <input id="name" name="name" value="{{.In.Name}}" maxlength="128" placeholder="如 华东日用品供应站">
-      {{with .Errors.Get "name"}}<p class="err">{{.}}</p>{{end}}
-    </div>
-  </div>
-
-  <div class="row">
-    <div class="field">
-      <label for="contact">联系人</label>
-      <input id="contact" name="contact" value="{{.In.Contact}}" maxlength="64" placeholder="如 张三">
-      {{with .Errors.Get "contact"}}<p class="err">{{.}}</p>{{end}}
-    </div>
-
-    <div class="field">
-      <label for="phone">联系电话</label>
-      <input id="phone" name="phone" value="{{.In.Phone}}" maxlength="32" placeholder="如 13800000000">
-      {{with .Errors.Get "phone"}}<p class="err">{{.}}</p>{{end}}
-    </div>
-  </div>
-
-  <div class="field">
-    <label for="address">地址</label>
-    <input id="address" name="address" value="{{.In.Address}}" maxlength="255" placeholder="如 上海市普陀区某某路 88 号">
-    {{with .Errors.Get "address"}}<p class="err">{{.}}</p>{{end}}
-  </div>
-
-  <div class="field">
-    <label for="remark">备注</label>
-    <textarea id="remark" name="remark" rows="3" maxlength="255">{{.In.Remark}}</textarea>
-    {{with .Errors.Get "remark"}}<p class="err">{{.}}</p>{{end}}
-  </div>
-
-  <div class="form-actions">
-    <button type="submit" class="btn btn-primary">保存</button>
-    <a class="btn btn-ghost" href="/suppliers">取消</a>
-  </div>
-</form>
 {{end}}
