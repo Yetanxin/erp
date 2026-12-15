@@ -27,6 +27,9 @@ func NewService(sysDB *sql.DB, pool *setpool.Pool, defaultDB string) *Service {
 	return &Service{repo: NewRepo(), sysDB: sysDB, pool: pool, defaultDB: defaultDB}
 }
 
+// DefaultDB 返回默认账套库名（来自 DB_DSN）。
+func (s *Service) DefaultDB() string { return s.defaultDB }
+
 // Sets 列出可登录的账套（启用状态），供登录页下拉使用。
 //
 // 未配置系统库时退化为"唯一默认账套"——保持单账套部署的兼容性。

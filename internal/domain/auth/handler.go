@@ -18,12 +18,41 @@ func NewHandler(service *Service, renderer *web.Renderer) *Handler {
 	return &Handler{service: service, renderer: renderer}
 }
 
+// lastSetCookie 记住"上次成功登录的账套"，登录页默认选中它。
+// 否则默认选中排序第一个账套，很容易把 A 账套的密码输到 B 账套上。
+const lastSetCookie = "erp_last_set"
+
 type loginPage struct {
 	web.Base
 	Username    string // 登录失败时回填
 	Error       string
 	Sets        []SetOption
 	SelectedSet string // 当前选中的账套库名
+}
+
+// pickDefaultSet 决定登录页默认选中哪个账套：
+//  1. 上次成功登录的账套（cookie）；
+//  2. 否则 DB_DSN 指向的默认账套；
+//  3. 再否则就用列表里的第一个。
+func (h *Handler) pickDefaultSet(r *http.Request, sets []SetOption) string {
+	has := func(db string) bool {
+		for _, o := range sets {
+			if o.DBName == db {
+				return true
+			}
+		}
+		return false
+	}
+	if c, err := r.Cookie(lastSetCookie); err == nil && has(c.Value) {
+		return c.Value
+	}
+	if def := h.service.DefaultDB(); def != "" && has(def) {
+		return def
+	}
+	if len(sets) > 0 {
+		return sets[0].DBName
+	}
+	return ""
 }
 
 // LoginForm 处理 GET /login。
@@ -42,14 +71,10 @@ func (h *Handler) LoginForm(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Printf("auth: 查询账套列表失败: %v", err)
 	}
-	selected := ""
-	if len(sets) > 0 {
-		selected = sets[0].DBName
-	}
 	h.render(w, http.StatusOK, loginPage{
 		Base:        web.Base{Title: "登录"},
 		Sets:        sets,
-		SelectedSet: selected,
+		SelectedSet: h.pickDefaultSet(r, sets),
 	})
 }
 
@@ -103,6 +128,16 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
 		Secure:   r.TLS != nil,
+	})
+
+	// 记住这次登录成功的账套，下次打开登录页默认选它。
+	http.SetCookie(w, &http.Cookie{
+		Name:     lastSetCookie,
+		Value:    dbName,
+		Path:     "/",
+		MaxAge:   30 * 24 * 3600,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
 	})
 
 	log.Printf("auth: 用户 %s 登录账套 %s 成功", user.Username, dbName)
