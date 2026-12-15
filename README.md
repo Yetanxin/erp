@@ -331,16 +331,14 @@ FLUSH PRIVILEGES;
 
 实测交叉访问（同浏览器携带对方 cookie）：业务端 cookie 访问 `/sets` → 303 回管理端登录页；管理端 cookie 访问 `/products` → 303 回业务端登录页。**两套登录互不通用。**
 
-- 已运行时再双击：不重复启动，直接打开页面
-- 编译失败/端口被占：窗口停住显示原因（不会一闪而过）
-- 控制台已切 UTF-8，服务自己打印的中文日志不乱码
-
 ### Linux（systemd 部署机）
 
+`start-linux.sh` 同时管理两个服务（`erp` 8080 + `erp-admin` 8081），健康检查也要两个都通过：
+
 ```bash
-sudo ./scripts/start-linux.sh            # 启动
+sudo ./scripts/start-linux.sh            # 启动两个服务
 sudo ./scripts/start-linux.sh --restart  # 重启
-./scripts/start-linux.sh --status        # 只查状态
+./scripts/start-linux.sh --status        # 只查状态（两个服务 + 健康检查）
 sudo ./scripts/start-linux.sh --stop     # 停止
 ```
 
@@ -360,7 +358,8 @@ Invoke-WebRequest http://127.0.0.1:8080/healthz -UseBasicParsing
 
 ```powershell
 $env:GOOS='linux'; $env:GOARCH='amd64'
-go build -o bin/erp-server-linux-amd64 ./cmd/server
+go build -o bin/erp-server-linux-amd64 ./cmd/server   # 业务端 8080
+go build -o bin/erp-admin-linux-amd64  ./cmd/admin    # 系统管理端 8081
 $env:GOOS=''; $env:GOARCH=''
 ```
 
@@ -368,35 +367,32 @@ $env:GOOS=''; $env:GOARCH=''
 
 ## 部署（Linux / Rocky 9）
 
-**已在 Rocky Linux 9.9 + MySQL 8.0.46 实机验证通过**：交叉编译 → 上传 → 建库导表 → systemd 托管 → SELinux/firewalld → 完整业务闭环（登录→建单→审核→入库→应付→付款→核销）。服务常驻内存约 13 MB。
+**已在 Rocky Linux 9.9 + MySQL 8.0.46 实机验证通过**：交叉编译 → 上传两个二进制 → 建库导表（`erp_sys` + `erp`）→ 两个 systemd 单元 → SELinux/firewalld → 完整业务闭环与多账套 / RBAC。
 
 完整步骤见 **[deploy/README.md](deploy/README.md)**，要点：
 
 | 内容 | 位置 |
 |---|---|
-| systemd 单元 | `deploy/erp.service`（`EnvironmentFile=/etc/erp/erp.env`，日志走 journald） |
-| 建库与账号 | `deploy/bootstrap.sql` |
-| 二进制安装位置 | `/usr/local/bin/erp-server`（SELinux 标签 `bin_t`，放 `/opt` 下通常起不来） |
-| 防火墙 | 需放行 8080/tcp |
+| systemd 单元 | `deploy/erp.service`（业务端 8080）、`deploy/erp-admin.service`（管理端 8081）；共用一个 `EnvironmentFile=/etc/erp/erp.env` |
+| 建库与账号 | `deploy/bootstrap.sql`（建 `erp` + `erp_sys` + 账号授权，含 `erp\_%`） |
+| 表结构与种子 | `db/migrations/{set,sys}`、`db/seeds/{set,sys}`（详见 deploy/README.md 第 3 步） |
+| 二进制安装位置 | `/usr/local/bin/erp-server`、`/usr/local/bin/erp-admin`（SELinux 标签 `bin_t`） |
+| 环境变量 | `/etc/erp/erp.env`：`PORT` `ADMIN_PORT` `DB_DSN` `SYS_DSN` |
+| 防火墙 | 需放行 8080/tcp **和** 8081/tcp |
+| 启动脚本 | `scripts/start-linux.sh`（两个服务一起启停/查状态） |
 
 ## 目录约定
 
 ```
-cmd/server/         进程入口，只做装配：读配置 -> 连库 -> 加载模板 -> 组装模块 -> 注册路由 -> 监听
-internal/config/    配置读取（环境变量 + 极简 .env 解析）
-internal/store/     数据库连接池（不认识业务表）
-internal/web/       HTTP 公共层：模板渲染、embed 静态资源
-internal/product/   商品业务域：handler（HTTP）-> service（规则）-> repo（SQL）
-internal/supplier/  供应商业务域，结构与 product 一致
-internal/purchase/  采购订单（含事务建单、单号生成、明细快照、入库写库存）
-internal/inventory/ 库存查询（余额 + 流水，只读，无 service 层）
+cmd/server/                业务端入口（8080），只做装配
+cmd/admin/                 系统管理端入口（8081），只做装配
 internal/domain/<业务域>/  账套内业务：product / supplier / purchase / inventory / finance / auth
-internal/admin/sysadmin/   系统管理端业务域：管理员登录、账套登记
-internal/platform/         与业务无关的公共能力：config / store / web / form / decimal / docno
-cmd/server/                业务端入口（8080）
-cmd/admin/                 系统管理端入口（8081）
+internal/admin/sysadmin/   管理端业务域：管理员登录、账套登记
+internal/admin/setusers/   账套内操作员与角色维护
+internal/admin/provision/  建账套：建库 → 执行账套库迁移 → 初始操作员
+internal/platform/         与业务无关的公共能力：config / store / web / form / decimal / docno / setpool / migrate
 db/migrations/{set,sys}/   结构变更脚本（账套库 / 系统库），只能追加
-db/seeds/{set,sys}/        演示数据脚本（账套库 / 系统库）
+db/seeds/{set,sys}/        种子数据脚本（账套库 / 系统库）
 scripts/                   启动脚本（Windows 三个 bat / Linux 一个 sh）
 deploy/                    部署产物：systemd 单元、建库脚本、部署手册
 docs/                      学习日志等文档

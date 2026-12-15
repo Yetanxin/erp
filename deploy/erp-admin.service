@@ -1,0 +1,30 @@
+[Unit]
+Description=ERP System Admin (Go, :8081)
+After=network-online.target
+Wants=network-online.target
+# 同机 MySQL 先启动（MySQL 官方包服务名 mysqld，MariaDB 是 mariadb）
+After=mysqld.service
+
+[Service]
+Type=simple
+User=erp
+Group=erp
+
+# 与业务端共用同一份环境文件：里面同时有 DB_DSN 和 SYS_DSN。
+ExecStart=/usr/local/bin/erp-admin
+EnvironmentFile=/etc/erp/erp.env
+
+Restart=on-failure
+RestartSec=3s
+
+StandardOutput=journal
+StandardError=journal
+
+# 最小权限加固
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
