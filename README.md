@@ -33,6 +33,19 @@
 3. 创建操作员 `admin / admin123` 并赋予内置角色「账套主管」
 4. 写入 `erp_sys.account_sets` 登记
 
+### 建账套需要的数据库授权
+
+新建账套会执行 `CREATE DATABASE erp_<编码>`，所以应用账号要能操作整个 **`erp_%` 前缀**的库：
+
+```sql
+GRANT ALL PRIVILEGES ON `erp\_%`.* TO 'erp_a'@'localhost';
+FLUSH PRIVILEGES;
+```
+
+> 只授 `erp\_set%` 时，账套编码必须以 `set` 开头（如 `set02`）才能建成功；
+> 用其它编码（如 `testrun` → 库名 `erp_testrun`）会失败，服务端日志会出现
+> `Error 1044 Access denied ... to database 'erp_testrun'`。这是最常见的"建账套失败"原因。
+
 ### 已有老库接入（手工建过库、没走"新建账套"的）
 
 手工建的账套库会缺三样，必须补齐，否则表现为"登录后没有任何菜单 / 全 403 / 管理端看不到这个账套"：
