@@ -44,16 +44,16 @@ type Renderer struct {
 // 因为每个页面都会定义 {{define "content"}}，放在同一个集合里会互相覆盖
 // （后解析的定义胜出），导致访问 A 页面看到的是 B 页面的内容。
 // 分集合解析就天然隔离了。
-func NewRenderer(setName string) (*Renderer, error) {
-	return newRenderer(templatesDir, setName)
+func NewRenderer() (*Renderer, error) {
+	return newRenderer(templatesDir)
 }
 
 // NewAdminRenderer 加载系统管理端（8081）的模板集合。
 func NewAdminRenderer() (*Renderer, error) {
-	return newRenderer(adminTemplatesDir, "")
+	return newRenderer(adminTemplatesDir)
 }
 
-func newRenderer(dir, setName string) (*Renderer, error) {
+func newRenderer(dir string) (*Renderer, error) {
 	entries, err := fs.ReadDir(assets, dir)
 	if err != nil {
 		return nil, fmt.Errorf("读取模板目录 %s 失败: %w", dir, err)
@@ -62,12 +62,6 @@ func newRenderer(dir, setName string) (*Renderer, error) {
 	layout := path.Join(dir, layoutFile)
 	r := &Renderer{pages: make(map[string]*template.Template, len(entries))}
 
-	// 账套名通过模板函数注入，而不是塞进每个页面的数据结构：
-	// 页面结构体有十几个，逐个加字段既啰嗦又容易漏。
-	funcs := template.FuncMap{
-		"setName": func() string { return setName },
-	}
-
 	for _, entry := range entries {
 		name := entry.Name()
 		// 跳过子目录、非 .html 文件，以及作为骨架的 layout.html 本身。
@@ -75,7 +69,7 @@ func newRenderer(dir, setName string) (*Renderer, error) {
 			continue
 		}
 
-		tmpl, err := template.New(name).Funcs(funcs).ParseFS(assets, layout, path.Join(dir, name))
+		tmpl, err := template.ParseFS(assets, layout, path.Join(dir, name))
 		if err != nil {
 			// 模板有语法错误时直接让启动失败，而不是等用户点开页面时才 500。
 			return nil, fmt.Errorf("解析模板 %s 失败: %w", name, err)

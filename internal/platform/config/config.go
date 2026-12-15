@@ -25,17 +25,11 @@ type Config struct {
 	// 开发时两者都行，部署到 Linux 后通常写成 ":8080" 并靠防火墙/安全组控制来源。
 	Addr string
 
-	// DSN 是 MySQL 数据源串（Data Source Name），格式：
-	//   用户名:密码@tcp(主机:端口)/数据库名?参数1=值1&参数2=值2
-	// 因为里面含明文密码，它绝不能出现在日志、错误信息、监控上报里。
-	DSN string
-
-	// SysDSN 指向系统管理库（erp_sys），只有系统管理端（8081）需要。
-	// 业务端不需要它：操作员登录查的是账套库自己的 users 表。
+	// SysDSN 指向系统库（erp_sys）：业务端与管理端启动都依赖它。
+	// 业务端不再预连某个固定账套库——启动只连系统库，登录时再选择账套。
+	//
+	// 因为 DSN 里含明文密码，它绝不能出现在日志、错误信息、监控上报里。
 	SysDSN string
-
-	// AdminAddr 是系统管理端的监听地址（默认 :8081），与业务端端口分开。
-	AdminAddr string
 }
 
 // Load 按"环境变量 > .env 文件"的顺序读取配置并做校验。
@@ -56,15 +50,12 @@ func Load() (Config, error) {
 	cfg := Config{
 		// PORT 没配时给 8080 默认值，方便第一次跑起来。
 		Addr: ":" + getenv("PORT", "8080"),
-		// DB_DSN 没有默认值：数据库地址没有"合理猜测"的余地，
-		// 猜错了会连到别的环境（甚至生产库），所以缺失就直接报错。
-		DSN: os.Getenv("DB_DSN"),
-		// SYS_DSN 可选：配置了才能"登录时选账套"；不配就退化为单账套。
+		// 系统库是唯一的启动依赖：账套列表、账套连接模板都从它来。
 		SysDSN: os.Getenv("SYS_DSN"),
 	}
 
-	if cfg.DSN == "" {
-		return Config{}, errors.New("环境变量 DB_DSN 未配置（可复制 .env.example 为 .env 后填写）")
+	if cfg.SysDSN == "" {
+		return Config{}, errors.New("环境变量 SYS_DSN 未配置（系统库 erp_sys 的连接串）")
 	}
 
 	return cfg, nil

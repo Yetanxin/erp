@@ -20,6 +20,13 @@
     <h1>业务系统登录</h1>
     <p class="sub">使用账套内的操作员账号登录，请先确认要进入的账套。</p>
 
+    {{if not .Sets}}
+    <div class="alert alert-err">
+      <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>
+      <span>还没有可用账套：请先登录系统管理端（8081）新建一个账套。</span>
+    </div>
+    {{end}}
+
     {{if .Error}}
     <div class="alert alert-err">
       <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>

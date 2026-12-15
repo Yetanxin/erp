@@ -106,12 +106,10 @@ func (p *Pool) dsnFor(dbName string) (string, error) {
 	return cfg.FormatDSN(), nil
 }
 
-// ValidDBName 校验账套库名：只允许 "erp" 或以 "erp_" 开头的小写字母/数字/下划线。
+// ValidDBName 校验账套库名：统一为 "erp_<小写字母/数字/下划线>"。
+// （不再允许裸 "erp"：老的单库版已移除，账套统一由管理端新建。）
 func ValidDBName(name string) bool {
-	if name == "" || len(name) > 64 {
-		return false
-	}
-	if name != "erp" && !hasPrefix(name, "erp_") {
+	if !hasPrefix(name, "erp_") || len(name) > 64 {
 		return false
 	}
 	for i := 0; i < len(name); i++ {

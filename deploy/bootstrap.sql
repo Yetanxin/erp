@@ -3,23 +3,19 @@
 --
 -- 用法：
 --   mysql -u root -p < bootstrap.sql
---   执行前把 CHANGE_ME 换成真实密码（并与 /etc/erp/erp.env 里的 DSN 保持一致）
+--   执行前把 CHANGE_ME 换成真实密码（并与 /etc/erp/erp.env 里的 SYS_DSN 保持一致）
 --
--- 这个脚本会建立：
---   1) erp        —— 默认账套库（业务端 8080 用）
---   2) erp_sys    —— 系统管理库（管理端 8081 用：系统管理员、账套登记）
---   3) erp_a      —— 应用账号，授予：
---        erp.*          默认账套
---        erp_sys.*      系统库
---        `erp\_%`.*     所有账套库（管理端"新建账套"会执行 CREATE DATABASE erp_<编码>）
+-- 只建【系统库】erp_sys（系统管理员、账套登记、管理端会话）。
+-- 业务账套库不在这里建：启动后登录系统管理端（8081）新建账套，
+-- 会自动 CREATE DATABASE erp_<编码> 并执行账套库迁移、初始化操作员。
+--
+-- 应用账号 erp_a 的授权：
+--   erp_sys.*      系统库
+--   `erp\_%`.*     所有账套库（新建账套会建 erp_<编码> 库）
 -- =============================================================
 
 -- 库级字符集必须显式指定：MySQL 5.7 服务端默认 latin1，
 -- 不指定会出现中文乱码（8.0 默认 utf8mb4，指定也无害）。
-CREATE DATABASE IF NOT EXISTS erp
-  DEFAULT CHARACTER SET utf8mb4
-  COLLATE utf8mb4_general_ci;
-
 CREATE DATABASE IF NOT EXISTS erp_sys
   DEFAULT CHARACTER SET utf8mb4
   COLLATE utf8mb4_general_ci;
@@ -35,12 +31,10 @@ CREATE DATABASE IF NOT EXISTS erp_sys
 CREATE USER IF NOT EXISTS 'erp_a'@'localhost'
   IDENTIFIED WITH mysql_native_password BY 'CHANGE_ME';
 
--- 默认账套 + 系统库
-GRANT ALL PRIVILEGES ON erp.* TO 'erp_a'@'localhost';
 GRANT ALL PRIVILEGES ON erp_sys.* TO 'erp_a'@'localhost';
 
 -- 新建账套需要整条 erp_ 前缀的库权限（编码 a11 → 库名 erp_a11）。
--- `erp\_%` 里 \_ 是字面下划线，% 是通配；只授 erp.\* 会导致 Error 1044。
+-- `erp\_%` 里 \_ 是字面下划线，% 是通配；只授 erp_sys.* 会导致 Error 1044。
 GRANT ALL PRIVILEGES ON `erp\_%`.* TO 'erp_a'@'localhost';
 
 FLUSH PRIVILEGES;

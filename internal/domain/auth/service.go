@@ -17,29 +17,17 @@ import (
 
 // Service 承载认证逻辑：选账套、校验密码、签发会话、校验会话。
 type Service struct {
-	repo      *Repo
-	sysDB     *sql.DB        // 系统库（erp_sys）；未配置 SYS_DSN 时为 nil，只支持默认账套
-	pool      *setpool.Pool  // 账套库连接池
-	defaultDB string         // 未选账套时的默认库名（来自 DB_DSN）
+	repo  *Repo
+	sysDB *sql.DB       // 系统库（erp_sys）：账套列表、账套合法性校验
+	pool  *setpool.Pool // 账套库连接池
 }
 
-func NewService(sysDB *sql.DB, pool *setpool.Pool, defaultDB string) *Service {
-	return &Service{repo: NewRepo(), sysDB: sysDB, pool: pool, defaultDB: defaultDB}
+func NewService(sysDB *sql.DB, pool *setpool.Pool) *Service {
+	return &Service{repo: NewRepo(), sysDB: sysDB, pool: pool}
 }
-
-// DefaultDB 返回默认账套库名（来自 DB_DSN）。
-func (s *Service) DefaultDB() string { return s.defaultDB }
 
 // Sets 列出可登录的账套（启用状态），供登录页下拉使用。
-//
-// 未配置系统库时退化为"唯一默认账套"——保持单账套部署的兼容性。
 func (s *Service) Sets(ctx context.Context) ([]SetOption, error) {
-	if s.sysDB == nil {
-		if s.defaultDB == "" {
-			return nil, nil
-		}
-		return []SetOption{{DBName: s.defaultDB, Name: s.defaultDB}}, nil
-	}
 	rows, err := s.sysDB.QueryContext(ctx, `
 		SELECT db_name, name FROM account_sets WHERE status = 1 ORDER BY id`)
 	if err != nil {
@@ -58,18 +46,9 @@ func (s *Service) Sets(ctx context.Context) ([]SetOption, error) {
 	return items, rows.Err()
 }
 
-// checkSet 校验账套是否存在且启用。
-//
-// 系统库可用时以 account_sets 为准（停用的账套不允许登录）；
-// 系统库不可用时只允许默认账套。
+// checkSet 校验账套是否存在且启用（以 account_sets 为准，停用的账套不允许登录）。
 func (s *Service) checkSet(ctx context.Context, dbName string) error {
 	if dbName == "" {
-		return ErrSetInvalid
-	}
-	if s.sysDB == nil {
-		if dbName == s.defaultDB {
-			return nil
-		}
 		return ErrSetInvalid
 	}
 	var n int
@@ -90,9 +69,6 @@ func (s *Service) Login(ctx context.Context, dbName, username, password string) 
 	username = strings.TrimSpace(username)
 	if username == "" || password == "" {
 		return "", "", User{}, ErrInvalidCredentials
-	}
-	if dbName == "" {
-		dbName = s.defaultDB
 	}
 	if err := s.checkSet(ctx, dbName); err != nil {
 		if errors.Is(err, ErrSetInvalid) {

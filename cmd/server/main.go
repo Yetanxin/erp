@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/Yetanxin/erp/internal/domain/auth"
-	"github.com/go-sql-driver/mysql"
 
 	"github.com/Yetanxin/erp/internal/platform/config"
 	"github.com/Yetanxin/erp/internal/domain/finance"
@@ -39,43 +38,26 @@ func main() {
 		log.Fatalf("加载配置失败: %v", err)
 	}
 
-	// 2) 连数据库。context.Background() 作为所有请求 context 的根。
+	// 2) 连系统库。context.Background() 作为所有请求 context 的根。
+	//
+	//    业务端启动只依赖系统库（erp_sys）：账套列表、账套合法性校验都来自这里；
+	//    登录后按所选账套去取对应的账套库连接（setpool）。不再预先连接某个固定业务库。
 	ctx := context.Background()
-	db, err := store.Open(ctx, cfg.DSN)
+	sysDB, err := store.Open(ctx, cfg.SysDSN)
 	if err != nil {
-		// 只打印错误本身，绝不打印 cfg.DSN：里面有明文密码，日志文件本身就是泄露点。
-		log.Fatalf("初始化数据库失败: %v", err)
+		// 只打印错误本身，绝不打印 cfg.SysDSN：里面有明文密码，日志文件本身就是泄露点。
+		log.Fatalf("初始化系统库失败: %v", err)
 	}
-	defer db.Close()
-
-	// 默认账套库名（来自 DB_DSN）。未配置 SYS_DSN 时登录页只有这一个账套。
-	defaultDB := ""
-	if dsnCfg, perr := mysql.ParseDSN(cfg.DSN); perr == nil {
-		defaultDB = dsnCfg.DBName
-	}
-
-	// 2.5) 系统库（可选）：登录页的账套下拉、账套合法性校验都靠它。
-	var sysDB *sql.DB
-	if cfg.SysDSN != "" {
-		sysDB, err = store.Open(ctx, cfg.SysDSN)
-		if err != nil {
-			log.Fatalf("初始化系统库失败: %v", err)
-		}
-		defer sysDB.Close()
-	}
+	defer sysDB.Close()
 
 	// 账套连接池：按会话里的账套库名取连接（同时打开的账套上限 8 个）。
-	dsnTemplate := cfg.SysDSN
-	if dsnTemplate == "" {
-		dsnTemplate = cfg.DSN
-	}
-	pool := setpool.New(dsnTemplate, 8)
+	// 模板 DSN 直接复用系统库 DSN —— 替换库名即可连到目标账套库。
+	pool := setpool.New(cfg.SysDSN, 8)
 	defer pool.Close()
 
 	// 3) 加载模板。放在启动阶段而不是每次请求解析，原因有两个：
 	//    一是避免重复解析开销，二是模板写错时进程起不来，问题暴露在部署时而不是用户点击时。
-	//    登录页在未登录时显示不了当前账套，用默认库名兜底。
-	renderer, err := web.NewRenderer(defaultDB)
+	renderer, err := web.NewRenderer()
 	if err != nil {
 		log.Fatalf("初始化模板失败: %v", err)
 	}
@@ -112,7 +94,7 @@ func main() {
 	financeHandler := finance.NewHandler(financeService, renderer)
 
 	// 认证：登录、会话校验。中间件负责拦截未登录请求，并按会话里的账套挂载连接。
-	authService := auth.NewService(sysDB, pool, defaultDB)
+	authService := auth.NewService(sysDB, pool)
 	authHandler := auth.NewHandler(authService, renderer)
 	authMW := auth.NewMiddleware(authService)
 
@@ -125,7 +107,7 @@ func main() {
 	// "GET /healthz" 是 Go 1.22 起支持的方法+路径模式：
 	// POST /healthz 会被标准库自动判为 405，不需要在 handler 里手写方法校验。
 	// 健康检查必须公开：监控系统不会带 Cookie。
-	mux.HandleFunc("GET /healthz", handleHealth(db))
+	mux.HandleFunc("GET /healthz", handleHealth(sysDB))
 
 	// 登录页与登录/登出接口必须公开，否则会形成"要登录才能访问登录页"的死循环。
 	mux.HandleFunc("GET /login", authHandler.LoginForm)

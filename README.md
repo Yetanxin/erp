@@ -18,7 +18,7 @@
 
 | 服务 | 端口 | 连的库 | 登录身份 | 职责 |
 |---|---|---|---|---|
-| 业务端 `cmd/server` | 8080 | 账套库（如 `erp`） | **操作员**（账套内 `users`） | 商品/供应商/采购/库存/财务 |
+| 业务端 `cmd/server` | 8080 | 启动连系统库 `erp_sys`，登录后按所选账套连 `erp_<编码>` | **操作员**（账套内 `users`） | 商品/供应商/采购/库存/财务 |
 | 系统管理 `cmd/admin` | 8081 | 系统库 `erp_sys` | **系统管理员**（`sys_admin`） | 建账套、平台配置、后续的用户/角色分配 |
 
 > 这不是微服务：两个进程不互相调用，只是共享同一份代码与同一个 MySQL 实例。
@@ -26,7 +26,7 @@
 
 ## 账套与切换
 
-一个账套 = 一个独立业务库（`erp`、`erp_setdemo` …），数据物理隔离。新建账套时自动完成：
+一个账套 = 一个独立业务库（`erp_set01`、`erp_setdemo` …），数据物理隔离。新建账套时自动完成：
 
 1. `CREATE DATABASE`（utf8mb4）
 2. 执行 `db/migrations/set/*.sql`（19 张表）
@@ -46,50 +46,26 @@ FLUSH PRIVILEGES;
 > 用其它编码（如 `testrun` → 库名 `erp_testrun`）会失败，服务端日志会出现
 > `Error 1044 Access denied ... to database 'erp_testrun'`。这是最常见的"建账套失败"原因。
 
-### 已有老库接入（手工建过库、没走"新建账套"的）
+**登录时选择账套**（业务端启动只依赖系统库 `SYS_DSN`，账套列表来自 `erp_sys.account_sets`）：
 
-手工建的账套库会缺三样，必须补齐，否则表现为"登录后没有任何菜单 / 全 403 / 管理端看不到这个账套"：
-
-1. **系统库登记**（否则管理端账套列表里没有它）；
-2. **账套库迁移全量执行**（尤其 `0009`，否则连 `roles` / `permissions` 表都没有）；
-3. **给管理员赋 `manager` 角色**（否则登录成功但权限集为空）。
-
-```sql
--- ① 系统库
-INSERT INTO account_sets (code, name, db_name, remark, status)
-VALUES ('set01', '默认账套', 'erp', '手工建的老库补充登记', 1);
-
--- ② 账套库
-INSERT INTO user_roles (user_id, role_id)
-SELECT u.id, r.id FROM users u JOIN roles r ON r.code = 'manager' WHERE u.username = 'admin';
-```
-
-权限是每次请求现查的，**不需要重启服务**，刷新页面即生效。
-
-**登录时选择账套**（业务端读 `SYS_DSN` 列出启用账套）：
-
-- 登录页有账套下拉（`默认账套 erp`、`演示账套A erp_setdemo`…），选哪个就登进哪个账套库；
+- 登录页有账套下拉（如 `演示账套 erp_setdemo`…），选哪个就登进哪个账套库；
+- 还没有建过账套时，登录页会提示「请先登录系统管理端（8081）新建账套」；
 - 会话 Cookie 的值是 `<账套库名>.<令牌>`：中间件先按库名取连接，再在该库校验令牌；
 - 改 Cookie 里的账套名无法越权（令牌在别的库里校验不过，实测返回 303 回登录页）；
-- 登录页默认选中的账套顺序：**上次成功登录的账套**（cookie `erp_last_set`，30 天）→ `DB_DSN` 指向的默认账套 → 列表第一个；
-- 未配置 `SYS_DSN` 时退化为单账套（只有 `DB_DSN` 指向的那个，选择框只有一项）；
+- 登录页默认选中的账套顺序：**上次成功登录的账套**（cookie `erp_last_set`，30 天）→ 列表第一个；
 - 顶部始终显示当前账套；**切换账套 = 退出后重新登录**（会话绑定账套，不做跨账套共用会话）。
 
 **重置密码会让该用户的旧会话立即失效**（同一事务里删除其 `sessions` 行），实测重置后旧 Cookie 访问 → 303 踢回登录页。
 
-```ini
-# 原账套
-DB_DSN=erp_a:密码@tcp(127.0.0.1:3306)/erp?charset=utf8mb4&parseTime=true&loc=Local
-# 切到新账套（全新空数据）
-DB_DSN=erp_a:密码@tcp(127.0.0.1:3306)/erp_setdemo?charset=utf8mb4&parseTime=true&loc=Local
-```
+> 本项目早期是「单服务单库」版本（业务端用 `DB_DSN` 固定连 `erp`）；现已统一为「系统库 + 管理端新建账套」，
+> 旧的单库 `erp` 账套不再保留，也不再需要 `DB_DSN`。
 
 ## 登录
 
 | 入口 | 账号 | 说明 |
 |---|---|---|
-| 业务端 <http://127.0.0.1:8080/> | `admin` / `admin123` | 账套内操作员（`seeds/admin_user.sql`） |
-| 系统管理 <http://127.0.0.1:8081/> | `sysadmin` / `sys123456` | 系统管理员（`seeds/sys_admin.sql`） |
+| 业务端 <http://127.0.0.1:8080/> | `admin` / `admin123` | 账套内操作员（管理端新建账套时自动创建并赋「账套主管」） |
+| 系统管理 <http://127.0.0.1:8081/> | `sysadmin` / `sys123456` | 系统管理员（`db/seeds/sys/sys_admin.sql`） |
 
 两者都是演示账号，正式部署必须修改。除健康检查、登录页、静态资源外，所有页面与接口都要求登录。
 
@@ -191,9 +167,8 @@ Copy-Item .env.example .env   # 然后填写真实值；.env 已被 git 忽略
 | 变量 | 说明 |
 |---|---|
 | `PORT` | HTTP 监听端口，缺省 `8080` |
-| `DB_DSN` | 必填。业务端默认账套库，形如 `用户:密码@tcp(127.0.0.1:3306)/erp?charset=utf8mb4&parseTime=true&loc=Local` |
-| `SYS_DSN` | 可选。系统库（`erp_sys`）；业务端配置它之后登录页才能列出并选择多个账套 |
-| `ADMIN_PORT` | 可选。系统管理端端口，缺省 `8081` |
+| `ADMIN_PORT` | 系统管理端端口，缺省 `8081` |
+| `SYS_DSN` | **必填**。系统库（`erp_sys`）连接串，形如 `用户:密码@tcp(127.0.0.1:3306)/erp_sys?charset=utf8mb4&parseTime=true&loc=Local`。两个服务启动都依赖它：业务端启动时连系统库，登录时再选择账套 |
 
 DSN 参数说明：
 
@@ -203,14 +178,17 @@ DSN 参数说明：
 
 ## 数据库初始化
 
-用管理员账号执行一次：
+数据库账号与系统库由 root 执行 `deploy/bootstrap.sql` 一次完成（把 `CHANGE_ME` 换成应用账号密码）：
 
 ```sql
-CREATE DATABASE IF NOT EXISTS erp DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+CREATE DATABASE IF NOT EXISTS erp_sys DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 CREATE USER 'erp_a'@'localhost' IDENTIFIED BY '你的密码';
-GRANT ALL PRIVILEGES ON erp.* TO 'erp_a'@'localhost';
+GRANT ALL PRIVILEGES ON erp_sys.* TO 'erp_a'@'localhost';
+GRANT ALL PRIVILEGES ON `erp\_%`.* TO 'erp_a'@'localhost';
 FLUSH PRIVILEGES;
 ```
+
+只建**系统库**；业务账套在管理端（8081）里新建：自动建库 `erp_<编码>`、执行账套库迁移、建操作员并赋角色。
 
 注意：只执行 `CREATE USER` 不够，必须 `GRANT` 授权，否则启动时报 `Error 1044 Access denied`。
 
@@ -218,7 +196,7 @@ FLUSH PRIVILEGES;
 
 两套迁移，作用范围不同：
 
-- **账套库**：`db/migrations/set/`，每个账套库（`erp`、`erp_set02` …）都要执行；
+- **账套库**：`db/migrations/set/`，每个账套库（`erp_<编码>`）都要执行——**新建账套时由管理端自动执行**（也可手工逐库执行）；
 - **系统库**：`db/migrations/sys/`，全平台只执行一次。
 
 命名 `NNNN_描述.sql`，**按编号顺序执行，已执行过的文件不允许修改**（要变就新增下一个编号）。
@@ -245,7 +223,7 @@ FLUSH PRIVILEGES;
 $env:MYSQL_PWD='你的密码'
 $OutputEncoding = New-Object System.Text.UTF8Encoding $false
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
-Get-Content -Raw -Encoding UTF8 'db\migrations\set\0001_init.sql' | mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp
+Get-Content -Raw -Encoding UTF8 'db\migrations\set\0001_init.sql' | mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp_set01
 ```
 
 三个要点，缺一个就会出问题：
@@ -265,7 +243,7 @@ Get-Content -Raw -Encoding UTF8 'db\migrations\set\0001_init.sql' | mysql --defa
 $env:MYSQL_PWD='你的密码'
 $OutputEncoding = New-Object System.Text.UTF8Encoding $false
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
-Get-Content -Raw -Encoding UTF8 'db\seeds\set\demo_products.sql' | mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp
+Get-Content -Raw -Encoding UTF8 'db\seeds\set\demo_products.sql' | mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u erp_a erp_set01
 ```
 
 可用脚本（账套库）：`db/seeds/set/admin_user.sql`（操作员账号 `admin`）、`db/seeds/set/demo_products.sql`（5 条商品）、`db/seeds/set/demo_suppliers.sql`（3 条供应商）。
@@ -275,7 +253,7 @@ Get-Content -Raw -Encoding UTF8 'db\seeds\set\demo_products.sql' | mysql --defau
 ### 重置为「从 0 开始」（演示/验收前用）
 
 ```powershell
-Get-Content -Raw -Encoding UTF8 'db\seeds\set\reset_business_data.sql' | mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u erp_a erp
+Get-Content -Raw -Encoding UTF8 'db\seeds\set\reset_business_data.sql' | mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u erp_a erp_set01
 ```
 
 - **清空**：采购订单、入库单、库存余额与流水、应付、付款、核销、单号计数、登录会话
@@ -296,16 +274,10 @@ go build -o bin/erp-server.exe ./cmd/server
 
 | 目录 | 作用范围 | 谁来执行 |
 |---|---|---|
-| `db/migrations/set/` | **每个账套库**（`erp`、`erp_set02` …），表结构 + RBAC 框架 | 每建一个账套都要跑一遍 |
-| `db/migrations/sys/` | **系统库** `erp_sys`（管理员、账套登记、管理端会话），全平台只有一份 | 只跑一次 |
+| `db/migrations/set/` | **每个账套库**（`erp_<编码>`），表结构 + RBAC 框架 | 管理端新建账套时自动执行（也可手工逐库执行） |
+| `db/migrations/sys/` | **系统库** `erp_sys`（管理员、账套登记、管理端会话），全平台只有一份 | 部署时执行一次 |
 
-`erp_sys` 需要单独授权（应用账号默认只对 `erp.*` 有权限）：
-
-```sql
-CREATE DATABASE IF NOT EXISTS erp_sys DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
-GRANT ALL PRIVILEGES ON erp_sys.* TO 'erp_a'@'localhost';
-FLUSH PRIVILEGES;
-```
+系统库与账号授权都用 `deploy/bootstrap.sql` 一次完成（`erp_sys.*` + `erp\_%`.*）。
 
 ## 一键启动
 
@@ -367,17 +339,17 @@ $env:GOOS=''; $env:GOARCH=''
 
 ## 部署（Linux / Rocky 9）
 
-**已在 Rocky Linux 9.9 + MySQL 8.0.46 实机验证通过**：交叉编译 → 上传两个二进制 → 建库导表（`erp_sys` + `erp`）→ 两个 systemd 单元 → SELinux/firewalld → 完整业务闭环与多账套 / RBAC。
+**已在 Rocky Linux 9.9 + MySQL 8.0.46 实机验证通过**：交叉编译 → 上传两个二进制 → 建系统库 `erp_sys` → 管理端新建账套 → 两个 systemd 单元 → SELinux/firewalld → 完整业务闭环与多账套 / RBAC。
 
 完整步骤见 **[deploy/README.md](deploy/README.md)**，要点：
 
 | 内容 | 位置 |
 |---|---|
 | systemd 单元 | `deploy/erp.service`（业务端 8080）、`deploy/erp-admin.service`（管理端 8081）；共用一个 `EnvironmentFile=/etc/erp/erp.env` |
-| 建库与账号 | `deploy/bootstrap.sql`（建 `erp` + `erp_sys` + 账号授权，含 `erp\_%`） |
-| 表结构与种子 | `db/migrations/{set,sys}`、`db/seeds/{set,sys}`（详见 deploy/README.md 第 3 步） |
+| 建库与账号 | `deploy/bootstrap.sql`（建 `erp_sys` + 账号授权，含 `erp\_%`） |
+| 表结构与种子 | `db/migrations/{set,sys}`、`db/seeds/{set,sys}`（详见 deploy/README.md 第 3 步；账套库迁移由管理端新建账套自动执行） |
 | 二进制安装位置 | `/usr/local/bin/erp-server`、`/usr/local/bin/erp-admin`（SELinux 标签 `bin_t`） |
-| 环境变量 | `/etc/erp/erp.env`：`PORT` `ADMIN_PORT` `DB_DSN` `SYS_DSN` |
+| 环境变量 | `/etc/erp/erp.env`：`PORT` `ADMIN_PORT` `SYS_DSN` |
 | 防火墙 | 需放行 8080/tcp **和** 8081/tcp |
 | 启动脚本 | `scripts/start-linux.sh`（两个服务一起启停/查状态） |
 

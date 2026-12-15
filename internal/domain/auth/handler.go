@@ -32,8 +32,7 @@ type loginPage struct {
 
 // pickDefaultSet 决定登录页默认选中哪个账套：
 //  1. 上次成功登录的账套（cookie）；
-//  2. 否则 DB_DSN 指向的默认账套；
-//  3. 再否则就用列表里的第一个。
+//  2. 否则就用列表里的第一个。
 func (h *Handler) pickDefaultSet(r *http.Request, sets []SetOption) string {
 	has := func(db string) bool {
 		for _, o := range sets {
@@ -45,9 +44,6 @@ func (h *Handler) pickDefaultSet(r *http.Request, sets []SetOption) string {
 	}
 	if c, err := r.Cookie(lastSetCookie); err == nil && has(c.Value) {
 		return c.Value
-	}
-	if def := h.service.DefaultDB(); def != "" && has(def) {
-		return def
 	}
 	if len(sets) > 0 {
 		return sets[0].DBName
