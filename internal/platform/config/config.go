@@ -59,6 +59,8 @@ func Load() (Config, error) {
 		// DB_DSN 没有默认值：数据库地址没有"合理猜测"的余地，
 		// 猜错了会连到别的环境（甚至生产库），所以缺失就直接报错。
 		DSN: os.Getenv("DB_DSN"),
+		// SYS_DSN 可选：配置了才能"登录时选账套"；不配就退化为单账套。
+		SysDSN: os.Getenv("SYS_DSN"),
 	}
 
 	if cfg.DSN == "" {

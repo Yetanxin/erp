@@ -22,6 +22,7 @@ import (
 	"github.com/Yetanxin/erp/internal/domain/inventory"
 	"github.com/Yetanxin/erp/internal/domain/product"
 	"github.com/Yetanxin/erp/internal/domain/purchase"
+	"github.com/Yetanxin/erp/internal/platform/setpool"
 	"github.com/Yetanxin/erp/internal/platform/store"
 	"github.com/Yetanxin/erp/internal/domain/supplier"
 	"github.com/Yetanxin/erp/internal/platform/web"
@@ -47,16 +48,34 @@ func main() {
 	}
 	defer db.Close()
 
+	// 默认账套库名（来自 DB_DSN）。未配置 SYS_DSN 时登录页只有这一个账套。
+	defaultDB := ""
+	if dsnCfg, perr := mysql.ParseDSN(cfg.DSN); perr == nil {
+		defaultDB = dsnCfg.DBName
+	}
+
+	// 2.5) 系统库（可选）：登录页的账套下拉、账套合法性校验都靠它。
+	var sysDB *sql.DB
+	if cfg.SysDSN != "" {
+		sysDB, err = store.Open(ctx, cfg.SysDSN)
+		if err != nil {
+			log.Fatalf("初始化系统库失败: %v", err)
+		}
+		defer sysDB.Close()
+	}
+
+	// 账套连接池：按会话里的账套库名取连接（同时打开的账套上限 8 个）。
+	dsnTemplate := cfg.SysDSN
+	if dsnTemplate == "" {
+		dsnTemplate = cfg.DSN
+	}
+	pool := setpool.New(dsnTemplate, 8)
+	defer pool.Close()
+
 	// 3) 加载模板。放在启动阶段而不是每次请求解析，原因有两个：
 	//    一是避免重复解析开销，二是模板写错时进程起不来，问题暴露在部署时而不是用户点击时。
-	//
-	// 账套名取自 DSN 的库名（一账套一库），显示在页面顶部：
-	// 让使用者一眼看出"我现在在哪个账套里操作"，避免改配置后搞混数据。
-	setName := ""
-	if dsnCfg, err := mysql.ParseDSN(cfg.DSN); err == nil {
-		setName = dsnCfg.DBName
-	}
-	renderer, err := web.NewRenderer(setName)
+	//    登录页在未登录时显示不了当前账套，用默认库名兜底。
+	renderer, err := web.NewRenderer(defaultDB)
 	if err != nil {
 		log.Fatalf("初始化模板失败: %v", err)
 	}
@@ -69,30 +88,31 @@ func main() {
 	// 4) 组装业务模块：repo（SQL）→ handler（HTTP）。
 	// 依赖逐层手写传入（依赖注入），不使用全局变量，
 	// 这样谁依赖谁一目了然，将来写测试也能换成假实现。
-	productRepo := product.NewRepo(db)
+	// 各业务 repo 不再持有固定连接：请求进来后由中间件按会话里的账套把库放进 context，
+	// repo 通过 web.DBFromContext 取当前账套的连接。
+	productRepo := product.NewRepo(web.DBFromContext)
 	productService := product.NewService(productRepo)
 	productHandler := product.NewHandler(productService, renderer)
 
-	supplierRepo := supplier.NewRepo(db)
+	supplierRepo := supplier.NewRepo(web.DBFromContext)
 	supplierService := supplier.NewService(supplierRepo)
 	supplierHandler := supplier.NewHandler(supplierService, renderer)
 
-	purchaseRepo := purchase.NewRepo(db)
+	purchaseRepo := purchase.NewRepo(web.DBFromContext)
 	purchaseService := purchase.NewService(purchaseRepo)
 	purchaseHandler := purchase.NewHandler(purchaseService, renderer)
 
 	// 库存当前只有查询，没有业务规则，所以不设 service 层，handler 直接依赖 repo。
-	inventoryRepo := inventory.NewRepo(db)
+	inventoryRepo := inventory.NewRepo(web.DBFromContext)
 	inventoryHandler := inventory.NewHandler(inventoryRepo, renderer)
 
 	// 财务：应付查询 + 付款登记。核销下一轮加入。
-	financeRepo := finance.NewRepo(db)
+	financeRepo := finance.NewRepo(web.DBFromContext)
 	financeService := finance.NewService(financeRepo)
 	financeHandler := finance.NewHandler(financeService, renderer)
 
-	// 认证：登录、会话校验。中间件负责拦截未登录请求。
-	authRepo := auth.NewRepo(db)
-	authService := auth.NewService(authRepo)
+	// 认证：登录、会话校验。中间件负责拦截未登录请求，并按会话里的账套挂载连接。
+	authService := auth.NewService(sysDB, pool, defaultDB)
 	authHandler := auth.NewHandler(authService, renderer)
 	authMW := auth.NewMiddleware(authService)
 

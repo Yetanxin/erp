@@ -53,7 +53,15 @@ SELECT u.id, r.id FROM users u JOIN roles r ON r.code = 'manager' WHERE u.userna
 
 权限是每次请求现查的，**不需要重启服务**，刷新页面即生效。
 
-**切换账套**（V1.0 用配置切换）：把 `.env` 的 `DB_DSN` 库名改成目标账套，重启业务端即可。
+**登录时选择账套**（业务端读 `SYS_DSN` 列出启用账套）：
+
+- 登录页有账套下拉（`默认账套 erp`、`演示账套A erp_setdemo`…），选哪个就登进哪个账套库；
+- 会话 Cookie 的值是 `<账套库名>.<令牌>`：中间件先按库名取连接，再在该库校验令牌；
+- 改 Cookie 里的账套名无法越权（令牌在别的库里校验不过，实测返回 303 回登录页）；
+- 未配置 `SYS_DSN` 时退化为单账套（只有 `DB_DSN` 指向的那个，选择框只有一项）；
+- 顶部始终显示当前账套；**切换账套 = 退出后重新登录**（会话绑定账套，不做跨账套共用会话）。
+
+**重置密码会让该用户的旧会话立即失效**（同一事务里删除其 `sessions` 行），实测重置后旧 Cookie 访问 → 303 踢回登录页。
 
 ```ini
 # 原账套
@@ -161,7 +169,9 @@ Copy-Item .env.example .env   # 然后填写真实值；.env 已被 git 忽略
 | 变量 | 说明 |
 |---|---|
 | `PORT` | HTTP 监听端口，缺省 `8080` |
-| `DB_DSN` | 必填。形如 `用户:密码@tcp(127.0.0.1:3306)/erp?charset=utf8mb4&parseTime=true&loc=Local` |
+| `DB_DSN` | 必填。业务端默认账套库，形如 `用户:密码@tcp(127.0.0.1:3306)/erp?charset=utf8mb4&parseTime=true&loc=Local` |
+| `SYS_DSN` | 可选。系统库（`erp_sys`）；业务端配置它之后登录页才能列出并选择多个账套 |
+| `ADMIN_PORT` | 可选。系统管理端端口，缺省 `8081` |
 
 DSN 参数说明：
 

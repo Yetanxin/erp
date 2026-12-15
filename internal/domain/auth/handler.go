@@ -20,23 +20,40 @@ func NewHandler(service *Service, renderer *web.Renderer) *Handler {
 
 type loginPage struct {
 	web.Base
-	Username string // 登录失败时回填，省得用户重输
-	Error    string
+	Username    string // 登录失败时回填
+	Error       string
+	Sets        []SetOption
+	SelectedSet string // 当前选中的账套库名
 }
 
 // LoginForm 处理 GET /login。
 func (h *Handler) LoginForm(w http.ResponseWriter, r *http.Request) {
 	// 已经登录的人访问登录页，直接送到业务首页，避免重复登录。
 	if cookie, err := r.Cookie(SessionCookieName); err == nil && cookie.Value != "" {
-		if _, err := h.service.Authenticate(r.Context(), cookie.Value); err == nil {
-			http.Redirect(w, r, "/products", http.StatusSeeOther)
-			return
+		if dbName, token := decodeSession(cookie.Value); dbName != "" && token != "" {
+			if _, _, err := h.service.Authenticate(r.Context(), dbName, token); err == nil {
+				http.Redirect(w, r, "/products", http.StatusSeeOther)
+				return
+			}
 		}
 	}
-	h.render(w, http.StatusOK, loginPage{Base: web.Base{Title: "登录"}})
+
+	sets, err := h.service.Sets(r.Context())
+	if err != nil {
+		log.Printf("auth: 查询账套列表失败: %v", err)
+	}
+	selected := ""
+	if len(sets) > 0 {
+		selected = sets[0].DBName
+	}
+	h.render(w, http.StatusOK, loginPage{
+		Base:        web.Base{Title: "登录"},
+		Sets:        sets,
+		SelectedSet: selected,
+	})
 }
 
-// Login 处理 POST /login。
+// Login 处理 POST /login。表单带一个 set 字段（账套库名）。
 func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	if err := r.ParseForm(); err != nil {
@@ -44,37 +61,38 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	set := r.PostFormValue("set")
 	username := r.PostFormValue("username")
 	password := r.PostFormValue("password")
 
-	token, user, err := h.service.Login(r.Context(), username, password)
+	token, dbName, user, err := h.service.Login(r.Context(), set, username, password)
 	if err != nil {
-		// 对外只暴露粗粒度原因；细节（是用户不存在还是数据库出错）只进日志。
 		msg := "用户名或密码错误"
 		switch {
 		case errors.Is(err, ErrUserDisabled):
 			msg = "账号已停用，请联系管理员"
+		case errors.Is(err, ErrSetInvalid):
+			msg = "账套不存在或已停用，请重新选择"
 		case errors.Is(err, ErrInvalidCredentials):
 			msg = "用户名或密码错误"
 		default:
 			log.Printf("auth: 登录处理失败: %v", err)
 			msg = "登录失败，请稍后重试"
 		}
+		sets, _ := h.service.Sets(r.Context())
 		h.render(w, http.StatusUnauthorized, loginPage{
-			Base:     web.Base{Title: "登录"},
-			Username: username,
-			Error:    msg,
+			Base:        web.Base{Title: "登录"},
+			Username:    username,
+			Error:       msg,
+			Sets:        sets,
+			SelectedSet: set,
 		})
 		return
 	}
 
-	// HttpOnly：JS 读不到这个 Cookie，降低 XSS 窃取会话的风险。
-	// SameSite=Lax：跨站请求默认不带 Cookie，缓解 CSRF；
-	// 本项目的状态变更都用 POST，配合 Lax 已经能挡掉大部分跨站伪造。
-	// Secure：仅 HTTPS 时下发；本地 http 调试时为 false（r.TLS == nil）。
 	http.SetCookie(w, &http.Cookie{
 		Name:     SessionCookieName,
-		Value:    token,
+		Value:    encodeSession(dbName, token),
 		Path:     "/",
 		MaxAge:   int(SessionTTL.Seconds()),
 		HttpOnly: true,
@@ -82,18 +100,17 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		Secure:   r.TLS != nil,
 	})
 
-	log.Printf("auth: 用户 %s 登录成功", user.Username)
+	log.Printf("auth: 用户 %s 登录账套 %s 成功", user.Username, dbName)
 	http.Redirect(w, r, "/products", http.StatusSeeOther)
 }
 
 // Logout 处理 POST /logout。
-//
-// 用 POST 而不是 GET：登出会改变状态（删除会话），
-// 做成链接的话，别人在页面里嵌一张 <img src="/logout"> 就能把你踢下线。
 func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 	if cookie, err := r.Cookie(SessionCookieName); err == nil && cookie.Value != "" {
-		if err := h.service.Logout(r.Context(), cookie.Value); err != nil {
-			log.Printf("auth: 删除会话失败: %v", err)
+		if dbName, token := decodeSession(cookie.Value); dbName != "" && token != "" {
+			if err := h.service.Logout(r.Context(), dbName, token); err != nil {
+				log.Printf("auth: 删除会话失败: %v", err)
+			}
 		}
 	}
 	clearSessionCookie(w)

@@ -9,6 +9,7 @@ package auth
 
 import (
 	"errors"
+	"strings"
 	"time"
 )
 
@@ -26,7 +27,36 @@ var (
 	ErrUserDisabled       = errors.New("账号已停用")
 	ErrUserNotFound       = errors.New("用户不存在")
 	ErrSessionInvalid     = errors.New("会话无效或已过期")
+	ErrSetInvalid         = errors.New("账套不存在或已停用")
 )
+
+// SetOption 是登录页下拉里的账套。
+type SetOption struct {
+	DBName string // 账套库名，如 erp / erp_setdemo
+	Name   string // 账套名称，如 默认账套
+}
+
+// 会话 cookie 的值格式：<账套库名>.<令牌>
+//
+// 为什么把账套库名带在 cookie 里（而不是存进会话表）：
+//   会话表在各自账套库里，用 token 反查时不知道去哪个库查——
+//   库名带在 cookie 前面，就变成"先知道去哪查，再验证 token"。
+// 安全性：库名是客户端可控的，但它只决定"去哪个账套库校验 token"，
+//   拿不到该账套的合法 token 一样过不了校验（token 是 32 字节随机值）。
+const sessionSeparator = "."
+
+func encodeSession(dbName, token string) string {
+	return dbName + sessionSeparator + token
+}
+
+// decodeSession 解析 cookie 值；格式不对时返回空串。
+func decodeSession(raw string) (dbName, token string) {
+	dbName, token, ok := strings.Cut(raw, sessionSeparator)
+	if !ok {
+		return "", ""
+	}
+	return dbName, token
+}
 
 // User 是认证层面的用户信息（不含密码哈希）。
 type User struct {

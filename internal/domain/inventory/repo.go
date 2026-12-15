@@ -8,12 +8,14 @@ import (
 
 // Repo 只负责库存相关的读查询。
 type Repo struct {
-	db *sql.DB
+	dbOf func(context.Context) *sql.DB
 }
 
-func NewRepo(db *sql.DB) *Repo {
-	return &Repo{db: db}
+func NewRepo(dbOf func(context.Context) *sql.DB) *Repo {
+	return &Repo{dbOf: dbOf}
 }
+
+func (r *Repo) db(ctx context.Context) *sql.DB { return r.dbOf(ctx) }
 
 // balancesSQL 连表带出商品与仓库信息，顺便在数据库里判断是否低于安全库存。
 //
@@ -30,7 +32,7 @@ LIMIT ?`
 
 // Balances 返回库存余额列表。
 func (r *Repo) Balances(ctx context.Context, limit int) ([]Balance, error) {
-	rows, err := r.db.QueryContext(ctx, balancesSQL, limit)
+	rows, err := r.db(ctx).QueryContext(ctx, balancesSQL, limit)
 	if err != nil {
 		return nil, fmt.Errorf("查询库存余额: %w", err)
 	}
@@ -64,7 +66,7 @@ LIMIT ?`
 
 // Movements 返回最近的库存流水。
 func (r *Repo) Movements(ctx context.Context, limit int) ([]Movement, error) {
-	rows, err := r.db.QueryContext(ctx, movementsSQL, limit)
+	rows, err := r.db(ctx).QueryContext(ctx, movementsSQL, limit)
 	if err != nil {
 		return nil, fmt.Errorf("查询库存流水: %w", err)
 	}

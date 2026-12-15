@@ -11,12 +11,14 @@ import (
 
 // Repo 只负责 suppliers 表的读写。
 type Repo struct {
-	db *sql.DB
+	dbOf func(context.Context) *sql.DB
 }
 
-func NewRepo(db *sql.DB) *Repo {
-	return &Repo{db: db}
+func NewRepo(dbOf func(context.Context) *sql.DB) *Repo {
+	return &Repo{dbOf: dbOf}
 }
+
+func (r *Repo) db(ctx context.Context) *sql.DB { return r.dbOf(ctx) }
 
 const listSQL = `
 SELECT id, code, name, contact, phone, address, remark, status
@@ -26,7 +28,7 @@ LIMIT ?`
 
 // List 返回最近的 limit 条供应商（含已停用，便于排查历史单据）。
 func (r *Repo) List(ctx context.Context, limit int) ([]Supplier, error) {
-	rows, err := r.db.QueryContext(ctx, listSQL, limit)
+	rows, err := r.db(ctx).QueryContext(ctx, listSQL, limit)
 	if err != nil {
 		return nil, fmt.Errorf("查询供应商列表: %w", err)
 	}
@@ -55,7 +57,7 @@ VALUES (?, ?, ?, ?, ?, ?)`
 
 // Create 插入供应商，返回自增主键。
 func (r *Repo) Create(ctx context.Context, in CreateInput) (int64, error) {
-	res, err := r.db.ExecContext(ctx, insertSQL,
+	res, err := r.db(ctx).ExecContext(ctx, insertSQL,
 		in.Code, in.Name, in.Contact, in.Phone, in.Address, in.Remark,
 	)
 	if err != nil {

@@ -268,13 +268,27 @@ func CreateUser(ctx context.Context, db *sql.DB, username, password, displayName
 	return res.LastInsertId()
 }
 
-// SetPassword 重置密码。
+// SetPassword 重置密码，并让该用户的所有现有会话立即失效。
+//
+// 两件事必须在同一个事务里：只改哈希不删会话的话，
+// 管理员"改了密码"之后，对方手里的旧 Cookie 仍能继续用 12 小时。
 func SetPassword(ctx context.Context, db *sql.DB, userID int64, password string) error {
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
 		return fmt.Errorf("生成密码哈希: %w", err)
 	}
-	res, err := db.ExecContext(ctx,
+
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("开启事务: %w", err)
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ?`, userID); err != nil {
+		return fmt.Errorf("清除旧会话: %w", err)
+	}
+
+	res, err := tx.ExecContext(ctx,
 		`UPDATE users SET password_hash = ? WHERE id = ?`, string(hash), userID)
 	if err != nil {
 		return fmt.Errorf("重置密码: %w", err)
@@ -282,5 +296,5 @@ func SetPassword(ctx context.Context, db *sql.DB, userID int64, password string)
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrUserNotFound
 	}
-	return nil
+	return tx.Commit()
 }

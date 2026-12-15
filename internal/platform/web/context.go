@@ -1,6 +1,9 @@
 package web
 
-import "context"
+import (
+	"context"
+	"database/sql"
+)
 
 // CurrentUser 是"当前登录用户"在页面层的轻量表示。
 //
@@ -12,6 +15,10 @@ type CurrentUser struct {
 	ID          int64
 	Username    string
 	DisplayName string
+
+	// SetDB / SetName 是本次会话所在的账套（一账套一库，SetDB 即库名）。
+	SetDB   string
+	SetName string
 
 	// Perms 是该用户拥有的功能点码集合（来自"用户→角色→功能点"）。
 	// 放在 CurrentUser 上而不是 Base 上，是因为 handler 已经习惯写
@@ -52,4 +59,20 @@ func UserFromContext(ctx context.Context) *CurrentUser {
 type Base struct {
 	Title string
 	User  *CurrentUser
+}
+
+// dbKey 是"当前请求应使用的账套库连接"在 context 里的 key。
+type dbKey struct{}
+
+// WithDB 把请求级账套连接放进 context。
+// 多账套后，业务代码不能再依赖启动时连死的那个 *sql.DB，
+// 而是每个请求按会话里的账套取库 —— 这个值就是传递通道。
+func WithDB(ctx context.Context, db *sql.DB) context.Context {
+	return context.WithValue(ctx, dbKey{}, db)
+}
+
+// DBFromContext 取当前请求的账套连接。
+func DBFromContext(ctx context.Context) *sql.DB {
+	db, _ := ctx.Value(dbKey{}).(*sql.DB)
+	return db
 }

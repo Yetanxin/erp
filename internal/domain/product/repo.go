@@ -12,12 +12,16 @@ import (
 // Repo 只负责"商品表怎么读写"，不做业务判断、不碰 HTTP。
 // 它持有 *sql.DB（连接池句柄），每次查询都从池里借连接，用完自动归还。
 type Repo struct {
-	db *sql.DB
+	// dbOf 按请求取"当前账套"的连接：多账套后不能把连接绑死在构造时，
+	// 否则选了 A 账套却读到 B 账套的数据。
+	dbOf func(context.Context) *sql.DB
 }
 
-func NewRepo(db *sql.DB) *Repo {
-	return &Repo{db: db}
+func NewRepo(dbOf func(context.Context) *sql.DB) *Repo {
+	return &Repo{dbOf: dbOf}
 }
+
+func (r *Repo) db(ctx context.Context) *sql.DB { return r.dbOf(ctx) }
 
 // listSQL 里的 ? 是占位符（MySQL 驱动会把它们替换成真正的字面量并做转义）。
 //
@@ -36,7 +40,7 @@ LIMIT ?`
 func (r *Repo) List(ctx context.Context, limit int) ([]Product, error) {
 	// QueryContext 而不是 Query：传入请求的 context，
 	// 客户端断开或请求超时时，这次查询会被取消，数据库不会继续白跑。
-	rows, err := r.db.QueryContext(ctx, listSQL, limit)
+	rows, err := r.db(ctx).QueryContext(ctx, listSQL, limit)
 	if err != nil {
 		return nil, fmt.Errorf("查询商品列表: %w", err)
 	}
@@ -80,7 +84,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
 func (r *Repo) Create(ctx context.Context, in CreateInput) (int64, error) {
 	// 价格/数量以 string 传入：驱动会把它作为字符串字面量发给 MySQL，
 	// 由 MySQL 精确转换成 DECIMAL。若先转成 float64，精度在客户端就已经丢了。
-	res, err := r.db.ExecContext(ctx, insertSQL,
+	res, err := r.db(ctx).ExecContext(ctx, insertSQL,
 		in.SKU, in.Name, in.Spec, in.Unit, in.Category,
 		in.PurchasePrice, in.SalePrice, in.SafetyStock, in.Remark,
 	)

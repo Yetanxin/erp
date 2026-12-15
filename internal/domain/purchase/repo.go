@@ -36,12 +36,14 @@ const defaultWarehouseID = 1
 
 // Repo 负责采购单据的读写与事务。
 type Repo struct {
-	db *sql.DB
+	dbOf func(context.Context) *sql.DB
 }
 
-func NewRepo(db *sql.DB) *Repo {
-	return &Repo{db: db}
+func NewRepo(dbOf func(context.Context) *sql.DB) *Repo {
+	return &Repo{dbOf: dbOf}
 }
+
+func (r *Repo) db(ctx context.Context) *sql.DB { return r.dbOf(ctx) }
 
 // CreateLine 是 service 校验过格式后传给 repo 的明细行。
 // ProductID 已转成 int64，数量/单价仍是 string（让 MySQL 用 DECIMAL 精确计算）。
@@ -66,7 +68,7 @@ type CreateParams struct {
 // 如果明细写到一半失败而表头已提交，就会出现"有单头没明细"的残缺单据。
 // 事务保证这组操作要么全部生效，要么全部回滚。
 func (r *Repo) Create(ctx context.Context, p CreateParams) (int64, string, error) {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := r.db(ctx).BeginTx(ctx, nil)
 	if err != nil {
 		return 0, "", fmt.Errorf("开启事务: %w", err)
 	}
@@ -169,7 +171,7 @@ LIMIT ?`
 
 // List 返回最近的采购订单（含所有状态）。
 func (r *Repo) List(ctx context.Context, limit int) ([]Order, error) {
-	rows, err := r.db.QueryContext(ctx, listSQL, limit)
+	rows, err := r.db(ctx).QueryContext(ctx, listSQL, limit)
 	if err != nil {
 		return nil, fmt.Errorf("查询采购订单列表: %w", err)
 	}
@@ -193,7 +195,7 @@ func (r *Repo) List(ctx context.Context, limit int) ([]Order, error) {
 // Get 按 ID 读取单张采购订单。
 func (r *Repo) Get(ctx context.Context, id int64) (Order, error) {
 	var o Order
-	err := r.db.QueryRowContext(ctx, `
+	err := r.db(ctx).QueryRowContext(ctx, `
 		SELECT o.id, o.order_no, o.supplier_id, s.name, o.status, o.total_amount, o.remark, o.created_by, o.created_at
 		FROM purchase_orders o
 		JOIN suppliers s ON s.id = o.supplier_id
@@ -211,7 +213,7 @@ func (r *Repo) Get(ctx context.Context, id int64) (Order, error) {
 
 // Items 返回某张订单的全部明细，按行号排序。
 func (r *Repo) Items(ctx context.Context, orderID int64) ([]Item, error) {
-	rows, err := r.db.QueryContext(ctx, `
+	rows, err := r.db(ctx).QueryContext(ctx, `
 		SELECT id, line_no, product_id, product_sku, product_name, unit, quantity, unit_price, amount
 		FROM purchase_order_items
 		WHERE order_id = ?
@@ -238,7 +240,7 @@ func (r *Repo) Items(ctx context.Context, orderID int64) ([]Item, error) {
 
 // EnabledProducts 供新建订单的下拉框使用：只列出启用商品。
 func (r *Repo) EnabledProducts(ctx context.Context, limit int) ([]ProductOption, error) {
-	rows, err := r.db.QueryContext(ctx, `
+	rows, err := r.db(ctx).QueryContext(ctx, `
 		SELECT id, sku, name, unit, purchase_price
 		FROM products WHERE status = 1
 		ORDER BY sku LIMIT ?`, limit)
@@ -263,7 +265,7 @@ func (r *Repo) EnabledProducts(ctx context.Context, limit int) ([]ProductOption,
 
 // EnabledSuppliers 供新建订单的下拉框使用：只列出启用供应商。
 func (r *Repo) EnabledSuppliers(ctx context.Context, limit int) ([]SupplierOption, error) {
-	rows, err := r.db.QueryContext(ctx, `
+	rows, err := r.db(ctx).QueryContext(ctx, `
 		SELECT id, code, name FROM suppliers WHERE status = 1 ORDER BY code LIMIT ?`, limit)
 	if err != nil {
 		return nil, fmt.Errorf("查询可选供应商: %w", err)
@@ -290,7 +292,7 @@ func (r *Repo) EnabledSuppliers(ctx context.Context, limit int) ([]SupplierOptio
 // 单据可能是几天前建的，期间供应商被停用了；此时放行审核，
 // 到入库环节才失败，用户会以为是系统坏了。提前拦住，提示更准确。
 func (r *Repo) Approve(ctx context.Context, id int64) error {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := r.db(ctx).BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("开启事务: %w", err)
 	}
@@ -360,7 +362,7 @@ func (r *Repo) Approve(ctx context.Context, id int64) error {
 //
 // 任何一步失败都必须整体回滚：绝不能出现"库存加了但订单还是已审核"的半成品。
 func (r *Repo) Receive(ctx context.Context, id int64, createdBy string) (string, error) {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := r.db(ctx).BeginTx(ctx, nil)
 	if err != nil {
 		return "", fmt.Errorf("开启事务: %w", err)
 	}
@@ -517,7 +519,7 @@ func (r *Repo) ReceiptByOrder(ctx context.Context, orderID int64) (ReceiptInfo, 
 	var info ReceiptInfo
 	// LEFT JOIN 应付表：入库单一定存在时才可能没有应付（本轮之后不会），
 	// 用 LEFT JOIN 是为了兼容"入库已完成但应付还没生成"的历史数据。
-	err := r.db.QueryRowContext(ctx, `
+	err := r.db(ctx).QueryRowContext(ctx, `
 		SELECT r.id, r.receipt_no, COALESCE(a.payable_no, ''), r.created_at
 		FROM purchase_receipts r
 		LEFT JOIN accounts_payable a ON a.receipt_id = r.id

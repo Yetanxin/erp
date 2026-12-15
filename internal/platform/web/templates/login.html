@@ -1,13 +1,23 @@
 {{define "content"}}
 <div class="login-wrap">
   <h1>业务系统登录</h1>
-  <p class="sub">操作员账号 · 账套 {{setName}}</p>
+  <p class="sub">操作员账号 · 请选择账套后登录</p>
 
   {{if .Error}}
   <div class="alert alert-err">{{.Error}}</div>
   {{end}}
 
   <form class="form login-form" method="post" action="/login" novalidate>
+    <div class="field">
+      <label for="set">账套 <span class="req">*</span></label>
+      <select id="set" name="set" autocomplete="off">
+        {{range .Sets}}
+        <option value="{{.DBName}}" {{if eq $.SelectedSet .DBName}}selected{{end}}>{{.Name}}（{{.DBName}}）</option>
+        {{end}}
+      </select>
+      <p class="hint">账套决定登录到哪个业务库；切换账套请退出后重新登录。</p>
+    </div>
+
     <div class="field">
       <label for="username">用户名</label>
       <input id="username" name="username" value="{{.Username}}" autocomplete="username" autofocus>

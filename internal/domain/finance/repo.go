@@ -14,12 +14,14 @@ const docTypePayment = "PY"
 
 // Repo 负责财务域的读写。
 type Repo struct {
-	db *sql.DB
+	dbOf func(context.Context) *sql.DB
 }
 
-func NewRepo(db *sql.DB) *Repo {
-	return &Repo{db: db}
+func NewRepo(dbOf func(context.Context) *sql.DB) *Repo {
+	return &Repo{dbOf: dbOf}
 }
+
+func (r *Repo) db(ctx context.Context) *sql.DB { return r.dbOf(ctx) }
 
 // payablesSQL 连表带出供应商名称与来源入库单号。
 //
@@ -37,7 +39,7 @@ LIMIT ?`
 
 // Payables 返回最近的应付单。
 func (r *Repo) Payables(ctx context.Context, limit int) ([]Payable, error) {
-	rows, err := r.db.QueryContext(ctx, payablesSQL, limit)
+	rows, err := r.db(ctx).QueryContext(ctx, payablesSQL, limit)
 	if err != nil {
 		return nil, fmt.Errorf("查询应付账款: %w", err)
 	}
@@ -70,7 +72,7 @@ LIMIT ?`
 
 // Payments 返回最近的付款单。
 func (r *Repo) Payments(ctx context.Context, limit int) ([]Payment, error) {
-	rows, err := r.db.QueryContext(ctx, paymentsSQL, limit)
+	rows, err := r.db(ctx).QueryContext(ctx, paymentsSQL, limit)
 	if err != nil {
 		return nil, fmt.Errorf("查询付款单: %w", err)
 	}
@@ -95,7 +97,7 @@ func (r *Repo) Payments(ctx context.Context, limit int) ([]Payment, error) {
 
 // EnabledSuppliers 供付款表单的下拉框使用。
 func (r *Repo) EnabledSuppliers(ctx context.Context, limit int) ([]SupplierOption, error) {
-	rows, err := r.db.QueryContext(ctx,
+	rows, err := r.db(ctx).QueryContext(ctx,
 		`SELECT id, code, name FROM suppliers WHERE status = 1 ORDER BY code LIMIT ?`, limit)
 	if err != nil {
 		return nil, fmt.Errorf("查询可选供应商: %w", err)
@@ -125,7 +127,7 @@ func (r *Repo) EnabledSuppliers(ctx context.Context, limit int) ([]SupplierOptio
 //
 // 金额比较交给数据库：DECIMAL 之间比较精确，Go 侧只接收布尔结果。
 func (r *Repo) CreatePayment(ctx context.Context, p PaymentParams) (string, error) {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := r.db(ctx).BeginTx(ctx, nil)
 	if err != nil {
 		return "", fmt.Errorf("开启事务: %w", err)
 	}
@@ -184,7 +186,7 @@ func (r *Repo) CreatePayment(ctx context.Context, p PaymentParams) (string, erro
 // PaymentByID 读取单张付款单（核销页需要它的供应商与未核销余额）。
 func (r *Repo) PaymentByID(ctx context.Context, id int64) (Payment, error) {
 	var p Payment
-	err := r.db.QueryRowContext(ctx, `
+	err := r.db(ctx).QueryRowContext(ctx, `
 		SELECT p.id, p.payment_no, p.supplier_id, s.name,
 		       p.amount, p.settled_amount, (p.amount - p.settled_amount) AS unsettled,
 		       p.paid_at, p.method, p.status, p.created_by, p.created_at,
@@ -206,7 +208,7 @@ func (r *Repo) PaymentByID(ctx context.Context, id int64) (Payment, error) {
 
 // OpenPayables 返回某供应商**未结清**的应付单，供核销时选择。
 func (r *Repo) OpenPayables(ctx context.Context, supplierID int64, limit int) ([]Payable, error) {
-	rows, err := r.db.QueryContext(ctx, `
+	rows, err := r.db(ctx).QueryContext(ctx, `
 		SELECT a.id, a.payable_no, s.name, r.receipt_no,
 		       a.amount, a.settled_amount, (a.amount - a.settled_amount) AS outstanding,
 		       a.status, a.created_at
@@ -251,7 +253,7 @@ func (r *Repo) CreateWriteOff(ctx context.Context, paymentID int64, lines []Writ
 		createdBy = "system"
 	}
 
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := r.db(ctx).BeginTx(ctx, nil)
 	if err != nil {
 		return "", fmt.Errorf("开启事务: %w", err)
 	}

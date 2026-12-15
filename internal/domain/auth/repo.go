@@ -8,19 +8,19 @@ import (
 	"time"
 )
 
-type Repo struct {
-	db *sql.DB
-}
+// Repo 是无状态的 SQL 层：**不再持有连接**，由调用方按请求传入账套库。
+//
+// 这是"多账套"带来的必要变化：一个进程要服务多个账套库，
+// 任何在构造时就把 *sql.DB 绑死的写法都会导致串账套。
+type Repo struct{}
 
-func NewRepo(db *sql.DB) *Repo {
-	return &Repo{db: db}
-}
+func NewRepo() *Repo { return &Repo{} }
 
 // FindForLogin 按登录名读出用户与其密码哈希（哈希只在登录校验时短暂使用）。
-func (r *Repo) FindForLogin(ctx context.Context, username string) (User, string, error) {
+func (r *Repo) FindForLogin(ctx context.Context, db *sql.DB, username string) (User, string, error) {
 	var u User
 	var hash string
-	err := r.db.QueryRowContext(ctx, `
+	err := db.QueryRowContext(ctx, `
 		SELECT id, username, display_name, status, password_hash
 		FROM users WHERE username = ?`, username).
 		Scan(&u.ID, &u.Username, &u.DisplayName, &u.Status, &hash)
@@ -33,9 +33,9 @@ func (r *Repo) FindForLogin(ctx context.Context, username string) (User, string,
 	return u, hash, nil
 }
 
-// CreateSession 写入一条会话记录。
-func (r *Repo) CreateSession(ctx context.Context, token string, userID int64, expiresAt time.Time) error {
-	_, err := r.db.ExecContext(ctx, `
+// CreateSession 写入一条会话记录（在所选账套库里）。
+func (r *Repo) CreateSession(ctx context.Context, db *sql.DB, token string, userID int64, expiresAt time.Time) error {
+	_, err := db.ExecContext(ctx, `
 		INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)`,
 		token, userID, expiresAt)
 	if err != nil {
@@ -44,15 +44,10 @@ func (r *Repo) CreateSession(ctx context.Context, token string, userID int64, ex
 	return nil
 }
 
-// SessionUser 校验会话并返回用户。
-//
-// 三个条件缺一不可（全部写在 SQL 里，避免"应用层忘了判断"）：
-//  1. token 存在；
-//  2. 未过期（用数据库的 NOW() 判断，不信任客户端时间）；
-//  3. 用户仍然启用——用户被停用后，他手里的旧会话立即失效。
-func (r *Repo) SessionUser(ctx context.Context, token string) (User, error) {
+// SessionUser 校验会话并返回用户（在指定账套库里校验）。
+func (r *Repo) SessionUser(ctx context.Context, db *sql.DB, token string) (User, error) {
 	var u User
-	err := r.db.QueryRowContext(ctx, `
+	err := db.QueryRowContext(ctx, `
 		SELECT u.id, u.username, u.display_name, u.status
 		FROM sessions s
 		JOIN users u ON u.id = s.user_id
@@ -67,12 +62,25 @@ func (r *Repo) SessionUser(ctx context.Context, token string) (User, error) {
 	return u, nil
 }
 
-// PermsByUser 查出该用户通过角色获得的全部功能点码。
-//
-// 权限是"用户→角色→功能点"两级 JOIN 的结果，不存冗余副本：
-// 改角色权限后，所有属于该角色的用户立即生效，不需要同步任何缓存表。
-func (r *Repo) PermsByUser(ctx context.Context, userID int64) (map[string]bool, error) {
-	rows, err := r.db.QueryContext(ctx, `
+// DeleteSession 删除一条会话（登出）。
+func (r *Repo) DeleteSession(ctx context.Context, db *sql.DB, token string) error {
+	if _, err := db.ExecContext(ctx, `DELETE FROM sessions WHERE token = ?`, token); err != nil {
+		return fmt.Errorf("删除会话: %w", err)
+	}
+	return nil
+}
+
+// DeleteExpired 清理过期会话。
+func (r *Repo) DeleteExpired(ctx context.Context, db *sql.DB) error {
+	if _, err := db.ExecContext(ctx, `DELETE FROM sessions WHERE expires_at <= NOW()`); err != nil {
+		return fmt.Errorf("清理过期会话: %w", err)
+	}
+	return nil
+}
+
+// PermsByUser 查出该用户通过角色获得的全部功能点码（在指定账套库里查）。
+func (r *Repo) PermsByUser(ctx context.Context, db *sql.DB, userID int64) (map[string]bool, error) {
+	rows, err := db.QueryContext(ctx, `
 		SELECT DISTINCT p.code
 		FROM user_roles ur
 		JOIN role_permissions rp ON rp.role_id = ur.role_id
@@ -96,20 +104,4 @@ func (r *Repo) PermsByUser(ctx context.Context, userID int64) (map[string]bool, 
 		return nil, fmt.Errorf("遍历权限: %w", err)
 	}
 	return perms, nil
-}
-
-// DeleteSession 删除一条会话（登出）。
-func (r *Repo) DeleteSession(ctx context.Context, token string) error {
-	if _, err := r.db.ExecContext(ctx, `DELETE FROM sessions WHERE token = ?`, token); err != nil {
-		return fmt.Errorf("删除会话: %w", err)
-	}
-	return nil
-}
-
-// DeleteExpired 清理过期会话，避免表无限增长（登录时顺手调用一次，成本很低）。
-func (r *Repo) DeleteExpired(ctx context.Context) error {
-	if _, err := r.db.ExecContext(ctx, `DELETE FROM sessions WHERE expires_at <= NOW()`); err != nil {
-		return fmt.Errorf("清理过期会话: %w", err)
-	}
-	return nil
 }

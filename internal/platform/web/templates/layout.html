@@ -48,7 +48,7 @@
 <div class="main">
   <header class="topbar">
     <nav class="crumbs"><span>{{.Title}}</span></nav>
-    <span class="topbar-user">业务端 · 账套 <strong>{{setName}}</strong> · {{.User.Username}}</span>
+    <span class="topbar-user">业务端 · 账套 <strong>{{if .User.SetName}}{{.User.SetName}}{{else}}{{setName}}{{end}}</strong> · {{.User.Username}}</span>
   </header>
   <main class="content">
     {{template "content" .}}
